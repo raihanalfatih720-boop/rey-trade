@@ -325,13 +325,26 @@
 
       panel(8, 392, 260, 620, "FEED METRICS", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f5c84c" : "#38e8a8");
       MARKETS.forEach((m, i) => {
-        const y = 450 + i * 130, st = M[m.id];
+        const y = 432 + i * 144, st = M[m.id];
         st.pulse *= 0.94;
         const pct = Math.min(99, Math.max(12, Math.round(35 + st.pulse * 60 + (st.hist.length % 20))));
-        ctx.fillStyle = m.col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.id}  ${pct}%`, 20, y);
-        ctx.fillStyle = "#142440"; ctx.fillRect(20, y + 10, 236, 10);
-        ctx.fillStyle = m.col; ctx.fillRect(20, y + 10, (236 * pct) / 100, 10);
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(16, y, 244, 128);
+        ctx.strokeStyle = "#1a2d4f"; ctx.strokeRect(16.5, y + 0.5, 243, 127);
+
+        ctx.fillStyle = m.col; ctx.font = "bold 10.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(m.id, 26, y + 18);
+        ctx.font = "bold 13px Consolas,monospace"; ctx.textAlign = "right";
+        ctx.fillText(`${pct}%`, 250, y + 19);
+
+        ctx.fillStyle = "#142440"; ctx.fillRect(26, y + 27, 224, 6);
+        ctx.fillStyle = m.col; ctx.fillRect(26, y + 27, (224 * pct) / 100, 6);
+
+        drawSpark(26, y + 40, 224, 52, st.hist, m.col);
+
+        ctx.fillStyle = "#8aa4d6"; ctx.font = "9.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`PX $${st.dispPrice ? fmt(st.dispPrice) : "--"}`, 26, y + 114);
+        ctx.textAlign = "right";
+        ctx.fillText(`TICKS ${st.hist.length}`, 250, y + 114);
       });
 
       panel(276, 392, 680, 620, "NEURAL SHELL · HEX SPHERE", "ACTIVE", "#f5c84c");
@@ -339,15 +352,34 @@
 
       panel(964, 392, 348, 620, "DECISION STACK", "LIVE", "#38e8a8");
       MARKETS.forEach((m, i) => {
-        const st = M[m.id], y = 446 + i * 132;
+        const st = M[m.id], y = 432 + i * 74;
         const col = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
-        ctx.fillStyle = "#0b1429"; ctx.fillRect(976, y - 24, 324, 96);
-        ctx.strokeStyle = col; ctx.strokeRect(976.5, y - 23.5, 323, 95);
-        ctx.fillStyle = col; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.label} · ${st.side || "FLAT"}`, 988, y);
-        ctx.fillStyle = "#e2ecff"; ctx.font = "11px Consolas,monospace";
-        ctx.fillText(`Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}`, 988, y + 26);
-        ctx.fillText(`Size: $${fmt(st.notional)}   CD: ${Math.max(0, Math.ceil((st.cdUntil - Date.now()) / 1000))}s`, 988, y + 50);
+        const cd = Math.max(0, Math.ceil((st.cdUntil - Date.now()) / 1000));
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(974, y, 328, 64);
+        ctx.strokeStyle = "#1a2d4f"; ctx.strokeRect(974.5, y + 0.5, 327, 63);
+        ctx.fillStyle = col; ctx.fillRect(974, y, 3, 64);
+
+        ctx.fillStyle = col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${m.id} · ${st.side || "FLAT"}`, 986, y + 18);
+        ctx.fillStyle = "#e2ecff"; ctx.textAlign = "right";
+        ctx.fillText(`$${fmt(st.notional)}`, 1292, y + 18);
+
+        ctx.fillStyle = "#8aa4d6"; ctx.font = "10px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`ENTRY ${st.entry ? "$" + fmt(st.entry) : "-"}`, 986, y + 38);
+        ctx.textAlign = "right";
+        ctx.fillText(`CD ${cd}s · ${running ? "AUTO" : "HOLD"}`, 1292, y + 38);
+        ctx.fillText(`PX ${st.dispPrice ? fmt(st.dispPrice) : "--"}`, 986, y + 55);
+      });
+
+      const stackLogs = logs.slice(0, 7);
+      ctx.fillStyle = "#8aa4d6"; ctx.font = "bold 10px Consolas,monospace"; ctx.textAlign = "left";
+      ctx.fillText("SIGNAL QUEUE", 974, 748);
+      stackLogs.forEach((item, i) => {
+        const y = 766 + i * 33;
+        ctx.fillStyle = "#091122"; ctx.fillRect(974, y, 328, 27);
+        ctx.fillStyle = item.pnl === null ? "#dce8ff" : item.pnl >= 0 ? "#38e8a8" : "#ff4d6d";
+        ctx.font = "9.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${item.t} ${item.text.slice(0, 34)}`, 982, y + 17);
       });
 
       panel(8, 1020, 460, 528, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5993ff");
