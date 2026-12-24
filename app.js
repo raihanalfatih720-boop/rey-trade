@@ -1,9 +1,12 @@
-const historyPrices = {
-  BTCUSDT: [],
-  PAXGUSDT: []
+const latestPrice = {
+  BTCUSDT: 0,
+  PAXGUSDT: 0
 };
 
-const MAX_TICKS = 5;
+const prevPrice = {
+  BTCUSDT: 0,
+  PAXGUSDT: 0
+};
 
 function addLog(message) {
   const logEl = document.getElementById('log-container');
@@ -31,43 +34,23 @@ function updateUI(symbol, price, signal) {
   }
 }
 
-function evaluateSignal(symbol, price) {
-  const list = historyPrices[symbol];
-  list.push(price);
-  if (list.length > MAX_TICKS) list.shift();
-
-  if (list.length === MAX_TICKS) {
-    const avg = list.reduce((a, b) => a + b, 0) / list.length;
-    if (price > avg * 1.0002) return 'BUY';
-    if (price < avg * 0.9998) return 'SELL';
-  }
-  return null;
-}
-
-// Koneksi WebSocket Binance (BTCUSDT & PAXGUSDT sebagai proxy XAUUSD)
-const wsUrl = 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/paxgusdt@ticker';
+// 1. Tangkap harga live secepat mungkin
+const wsUrl = 'wss://stream.binance.com:9443/stream?streams=btcusdt@trade/paxgusdt@trade';
 const ws = new WebSocket(wsUrl);
 
 ws.onopen = () => {
   const statusEl = document.getElementById('ws-status');
-  if (statusEl) statusEl.textContent = 'LIVE (Binance WS)';
-  addLog('Terhubung ke feed pasar real-time BTCUSDT & PAXGUSDT.');
+  if (statusEl) statusEl.textContent = 'LIVE (Binance WS - Fast)';
+  addLog('Terhubung ke feed transaksi real-time BTCUSDT & PAXGUSDT.');
 };
 
 ws.onmessage = (event) => {
   const payload = JSON.parse(event.data);
   const data = payload.data;
-  if (!data) return;
+  if (!data || !data.p) return;
 
   const symbol = data.s;
-  const price = parseFloat(data.c);
-  const signal = evaluateSignal(symbol, price);
-
-  updateUI(symbol, price, signal);
-
-  if (signal) {
-    addLog(`${symbol} -> ${signal} @ $${price.toFixed(2)}`);
-  }
+  latestPrice[symbol] = parseFloat(data.p);
 };
 
 ws.onerror = () => {
@@ -75,3 +58,27 @@ ws.onerror = () => {
   if (statusEl) statusEl.textContent = 'DISCONNECTED';
   addLog('Koneksi WebSocket terputus. Coba refresh halaman.');
 };
+
+// 2. Evaluasi & eksekusi sinyal otomatis SETIAP 1 DETIK (1000 ms)
+setInterval(() => {
+  ['BTCUSDT', 'PAXGUSDT'].forEach((symbol) => {
+    const current = latestPrice[symbol];
+    const prev = prevPrice[symbol];
+
+    if (current === 0) return;
+
+    if (prev !== 0) {
+      let signal = 'HOLD';
+      if (current > prev) signal = 'BUY';
+      else if (current < prev) signal = 'SELL';
+
+      updateUI(symbol, current, signal);
+
+      if (signal !== 'HOLD') {
+        addLog(`${symbol} -> ${signal} @ $${current.toFixed(2)}`);
+      }
+    }
+
+    prevPrice[symbol] = current;
+  });
+}, 1000);
