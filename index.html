@@ -352,36 +352,41 @@
 
       panel(964, 392, 348, 620, "DECISION STACK", "LIVE", "#38e8a8");
       MARKETS.forEach((m, i) => {
-        const st = M[m.id], y = 432 + i * 74;
+        const st = M[m.id], y = 426 + i * 76;
         const col = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
         const cd = Math.max(0, Math.ceil((st.cdUntil - Date.now()) / 1000));
-        ctx.fillStyle = "#0b1429"; ctx.fillRect(974, y, 328, 64);
-        ctx.strokeStyle = "#1a2d4f"; ctx.strokeRect(974.5, y + 0.5, 327, 63);
-        ctx.fillStyle = col; ctx.fillRect(974, y, 3, 64);
 
-        ctx.fillStyle = col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.id} · ${st.side || "FLAT"}`, 986, y + 18);
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(976, y, 324, 66);
+        ctx.strokeStyle = "#1a2d4f"; ctx.strokeRect(976.5, y + 0.5, 323, 65);
+        ctx.fillStyle = col; ctx.fillRect(976, y, 3, 66);
+
+        ctx.fillStyle = col; ctx.font = "bold 10.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${m.id} · ${st.side || "FLAT"}`, 988, y + 18);
         ctx.fillStyle = "#e2ecff"; ctx.textAlign = "right";
-        ctx.fillText(`$${fmt(st.notional)}`, 1292, y + 18);
+        ctx.fillText(`$${fmt(st.notional)}`, 1290, y + 18);
 
-        ctx.fillStyle = "#8aa4d6"; ctx.font = "10px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`ENTRY ${st.entry ? "$" + fmt(st.entry) : "-"}`, 986, y + 38);
+        ctx.fillStyle = "#8aa4d6"; ctx.font = "9.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`PX ${st.dispPrice ? "$" + fmt(st.dispPrice) : "--"}`, 988, y + 37);
         ctx.textAlign = "right";
-        ctx.fillText(`CD ${cd}s · ${running ? "AUTO" : "HOLD"}`, 1292, y + 38);
-        ctx.fillText(`PX ${st.dispPrice ? fmt(st.dispPrice) : "--"}`, 986, y + 55);
+        ctx.fillText(`ENTRY ${st.entry ? "$" + fmt(st.entry) : "-"}`, 1290, y + 37);
+
+        ctx.fillStyle = "#6f89b8"; ctx.textAlign = "left";
+        ctx.fillText(running ? "AUTO EXEC" : "STANDBY", 988, y + 56);
+        ctx.textAlign = "right";
+        ctx.fillText(`CD ${cd}s`, 1290, y + 56);
       });
 
       const stackLogs = logs.slice(0, 7);
       ctx.fillStyle = "#8aa4d6"; ctx.font = "bold 10px Consolas,monospace"; ctx.textAlign = "left";
-      ctx.fillText("SIGNAL QUEUE", 974, 748);
+      ctx.fillText("SIGNAL QUEUE", 976, 752);
       stackLogs.forEach((item, i) => {
-        const y = 766 + i * 33;
-        ctx.fillStyle = "#091122"; ctx.fillRect(974, y, 328, 27);
+        const y = 764 + i * 33;
+        ctx.fillStyle = "#091122"; ctx.fillRect(976, y, 324, 27);
+        ctx.strokeStyle = "#142440"; ctx.strokeRect(976.5, y + 0.5, 323, 26);
         ctx.fillStyle = item.pnl === null ? "#dce8ff" : item.pnl >= 0 ? "#38e8a8" : "#ff4d6d";
         ctx.font = "9.5px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${item.t} ${item.text.slice(0, 34)}`, 982, y + 17);
+        ctx.fillText(`${item.t} ${item.text.slice(0, 32)}`, 984, y + 17);
       });
-
       panel(8, 1020, 460, 528, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5993ff");
       logs.slice(0, 26).forEach((item, i) => {
         const y = 1054 + i * 19;
