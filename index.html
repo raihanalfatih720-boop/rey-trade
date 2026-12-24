@@ -43,14 +43,14 @@ function sell(why,now){const got=acc.qty*S.bid*.999,pnl=got-acc.cost;acc.cash=go
 function trade(now){
  if(now-acc.seen>2000)acc.streak=0;acc.seen=now;
  if(acc.qty){
-  // Keluar lebih responsif: Take profit +0.1%, Stop loss -0.08%, atau saat rasio balik turun < 0
-  const ch=S.bid/acc.entry-1,why=ch>=.001?"take profit":ch<=-.0008?"stop loss":S.ratio<0?"sinyal balik":null;
+  const ch=S.bid/acc.entry-1;
+  // TP di atas biaya round-trip (~0.2%), SL terukur, sinyal balik lebih tegas
+  const why=ch>=.004?"take profit":ch<=-.0025?"stop loss":S.ratio<=-.5?"sinyal balik":null;
   if(why)sell(why,now);
  } else if(running){
-  // Ambang batas sinyal lebih sensitif (>= 0.1) dan tanpa menunggu 5x konfirmasi
-  acc.streak=S.ratio>=.1?acc.streak+1:0;
-  // Jeda antar transaksi dipercepat dari 30000 (30 detik) menjadi 1000 (1 detik)
-  if(acc.streak>=1&&now-acc.exit>=1000&&(!limit||acc.cash>980)){
+  acc.streak=S.ratio>=.5?acc.streak+1:0;
+  // Minimal 3x konfirmasi + jeda 10 detik agar tidak overtrading
+  if(acc.streak>=3&&now-acc.exit>=10000&&(!limit||acc.cash>900)){
    acc.cost=acc.cash;acc.entry=S.ask;acc.qty=acc.cash*.999/S.ask;acc.cash=0;acc.streak=0;
    acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);
    note("BELI "+num(S.ask)+" sinyal OFI");
