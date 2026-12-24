@@ -295,4 +295,128 @@
       ctx.fillStyle = "#f0364f"; ctx.fillRect(14, 66, 84, 16);
       ctx.fillStyle = "#fff"; ctx.font = "bold 10px Consolas,monospace"; ctx.textAlign = "center";
       ctx.fillText("● LIVE FEED", 56, 77);
-      ctx.fillStyle = "#dce6ff";
+      ctx.fillStyle = "#dce6ff"; ctx.textAlign = "left";
+      ctx.fillText(MARKETS.map(m => `${m.id}: $${M[m.id].price ? fmt(M[m.id].price) : "--"}`).join("    ·    "), 112, 78);
+
+      // Baris Atas: Wallet | Multi-Market Momentum | Fills
+      panel(8, 94, 320, 276, "WALLET · SIM PNL", running ? "BOT ON" : "PAUSED", running ? "#3ee0a8" : "#f2c94c");
+      ctx.fillStyle = pnlTotal >= 0 ? "#3ee0a8" : "#f0364f";
+      ctx.font = "bold 38px Consolas,monospace"; ctx.textAlign = "left";
+      ctx.fillText(`${pnlTotal >= 0 ? "+" : ""}$${fmt(pnlTotal)}`, 20, 162);
+      ctx.fillStyle = "#dce6ff"; ctx.font = "11.5px Consolas,monospace";
+      ctx.fillText(`Saldo: $${fmt(balance)}   Trades: ${trades}   Win: ${trades ? Math.round(wins / trades * 100) + "%" : "-"}`, 20, 190);
+      drawSmoothLine(20, 210, 296, 140, curve, pnlTotal >= 0 ? "#3ee0a8" : "#f0364f", 0.22);
+
+      panel(336, 94, 572, 276, "MULTI-MARKET MOMENTUM · HD SMOOTH", "4 STREAMS", "#5b8cff");
+      MARKETS.forEach((m, i) => {
+        const y = 132 + i * 58;
+        const st = M[m.id];
+        ctx.fillStyle = "#dce6ff"; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${m.label}   $${st.price ? fmt(st.price) : "--"}`, 350, y);
+        ctx.fillStyle = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
+        ctx.textAlign = "right";
+        ctx.fillText(st.side || "FLAT", 894, y);
+        drawSmoothLine(350, y + 6, 544, 34, st.hist, m.col, 0.16);
+      });
+
+      panel(916, 94, 356, 276, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#f2c94c");
+      fills.forEach((f, i) => {
+        const y = 134 + i * 22;
+        ctx.fillStyle = "#0e172c"; ctx.fillRect(928, y - 13, 332, 18);
+        ctx.fillStyle = f.side === "LONG" ? "#3ee0a8" : "#f0364f";
+        ctx.font = "bold 10.5px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${f.side} ${f.id}`, 936, y);
+        ctx.fillStyle = f.pnl >= 0 ? "#3ee0a8" : "#f0364f";
+        ctx.textAlign = "right";
+        ctx.fillText(`${f.pnl >= 0 ? "+" : ""}$${f.pnl.toFixed(4)}`, 1252, y);
+      });
+
+      // Baris Tengah: Neural Shell (Market Inputs -> Benang -> Torus -> Benang -> Decision Stack)
+      panel(8, 378, 900, 428, "NEURAL SHELL · TORUS FLOW", "CONNECTED", "#a78bfa");
+      const torusX = 480, torusY = 602;
+
+      // Benang dari masing-masing Market Input (kiri) ke Torus & dari Torus ke Decision Stack (kanan)
+      MARKETS.forEach((m, i) => {
+        const st = M[m.id];
+        st.pulse *= 0.92;
+        const inY = 448 + i * 90;
+        const outY = 448 + i * 90;
+        drawThread(186, inY, torusX - 96, torusY + (i - 1.5) * 28, m.col, t, i * 0.21);
+        drawThread(torusX + 96, torusY + (i - 1.5) * 28, 928, outY, st.side === "SHORT" ? "#f0364f" : m.col, t, i * 0.17 + 0.3);
+
+        // Node Market Input di kiri
+        ctx.fillStyle = "#0c1428"; ctx.fillRect(22, inY - 26, 164, 52);
+        ctx.strokeStyle = m.col; ctx.strokeRect(22.5, inY - 25.5, 163, 51);
+        ctx.fillStyle = m.col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(m.id, 32, inY - 6);
+        ctx.fillStyle = "#dce6ff"; ctx.font = "11px Consolas,monospace";
+        ctx.fillText(`$${st.price ? fmt(st.price) : "--"}`, 32, inY + 14);
+      });
+
+      drawTorus(torusX, torusY, t);
+
+      panel(916, 378, 356, 428, "DECISION STACK", "LIVE", "#3ee0a8");
+      MARKETS.forEach((m, i) => {
+        const st = M[m.id];
+        const y = 448 + i * 90;
+        const col = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
+        ctx.fillStyle = "#0d162a"; ctx.fillRect(928, y - 28, 332, 62);
+        ctx.strokeStyle = col; ctx.strokeRect(928.5, y - 27.5, 331, 61);
+        ctx.fillStyle = col; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`${m.label} · ${st.side || "FLAT"}`, 940, y - 4);
+        ctx.fillStyle = "#dce6ff"; ctx.font = "11px Consolas,monospace";
+        ctx.fillText(`Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}   Lot: ${LOT}`, 940, y + 18);
+      });
+
+      // Baris Bawah: Execution Tape & Equity Funnel
+      panel(8, 814, 620, 316, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5b8cff");
+      logs.slice(0, 15).forEach((item, i) => {
+        const y = 852 + i * 17.5;
+        ctx.fillStyle = item.pnl === null ? "#dce6ff" : item.pnl >= 0 ? "#3ee0a8" : "#f0364f";
+        ctx.font = "11px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillText(`[${item.t}] ${item.text}`, 20, y);
+        if (item.pnl !== null) {
+          ctx.textAlign = "right";
+          ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 614, y);
+        }
+      });
+
+      panel(636, 814, 636, 316, "RESOLUTION FUNNEL · EQUITY CURVE", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f2c94c" : "#3ee0a8");
+      drawSmoothLine(656, 860, 596, 240, curve, pnlTotal >= 0 ? "#3ee0a8" : "#f0364f", 0.22);
+
+      requestAnimationFrame(render);
+    }
+
+    document.getElementById("bRun").onclick = e => {
+      running = !running;
+      e.target.textContent = running ? "Jeda bot" : "Mulai bot";
+      e.target.classList.toggle("active", running);
+    };
+    document.getElementById("bClose").onclick = () => MARKETS.forEach(m => closeMarket(m.id, "MANUAL"));
+    document.getElementById("bFee").onclick = e => {
+      useFee = !useFee;
+      e.target.textContent = `Fee 0.1%: ${useFee ? "AKTIF" : "MATI"}`;
+    };
+    document.getElementById("bFeed").onclick = e => {
+      wanted = !wanted;
+      e.target.textContent = wanted ? "Putuskan data" : "Sambungkan data";
+      if (wanted) connect(); else if (ws) ws.close();
+    };
+    document.getElementById("bCsv").onclick = () => {
+      const csv = ["time,market,side,entry,exit,reason,pnl", ...rows.map(r => r.join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "niulai4_hd_trades.csv";
+      a.click();
+    };
+    document.getElementById("bReset").onclick = () => {
+      balance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
+      MARKETS.forEach(m => { M[m.id].side = null; M[m.id].entry = 0; });
+      pushLog("Reset saldo ke $1,000.00", null);
+    };
+
+    connect();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
