@@ -223,32 +223,30 @@
       ctx.restore();
     }
 
-    function drawFanFunnel(x, y, w, h, arr, col) {
-      if (arr.length < 2) return;
-      const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
-      const pts = arr.map((v, i) => ({
-        px: x + (i / (arr.length - 1)) * w,
-        py: y + h - ((v - min) / span) * h
-      }));
-      for (let k = -6; k <= 6; k++) {
-        ctx.beginPath();
-        ctx.moveTo(x, y + h * 0.55);
-        ctx.lineTo(x + w, y + h * 0.5 + k * (h * 0.075));
-        ctx.strokeStyle = k === 0 ? "rgba(245,200,76,0.35)" : "rgba(120,175,255,0.12)";
-        ctx.lineWidth = 1; ctx.stroke();
-      }
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(pts[0].px, pts[0].py);
-      for (let i = 1; i < pts.length - 1; i++) {
-        ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
-      }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last.px, last.py);
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.stroke();
-      ctx.restore();
-    }
-
+    function drawSpark(x, y, w, h, arr, col) {
+  if (arr.length < 2) return;
+  const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+  const pts = arr.map((v, i) => ({
+    px: x + (i / (arr.length - 1)) * w,
+    py: y + h - ((v - min) / span) * h
+  }));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0].px, pts[0].py);
+  for (let i = 1; i < pts.length - 1; i++) {
+    ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last.px, last.py);
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 7; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineTo(last.px, y + h); ctx.lineTo(pts[0].px, y + h); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, y, 0, y + h);
+  grad.addColorStop(0, col + "38");
+  grad.addColorStop(1, "rgba(11,20,41,0)");
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.restore();
+}
     function render(ms) {
       const t = ms / 1000, live = Date.now() - lastTick < 4000;
       displayBalance += (balance - displayBalance) * 0.12;
@@ -278,16 +276,27 @@
 
       panel(426, 94, 886, 290, "MULTI-MARKET MOMENTUM · 4 STREAMS", "BINANCE WS", "#5993ff");
       MARKETS.forEach((m, i) => {
-        const colX = 442 + (i % 2) * 432, rowY = 148 + Math.floor(i / 2) * 114;
-        const st = M[m.id];
-        ctx.fillStyle = "#0b1429"; ctx.fillRect(colX, rowY - 22, 416, 96);
-        ctx.strokeStyle = "#1d3257"; ctx.strokeRect(colX + 0.5, rowY - 21.5, 415, 95);
-        ctx.fillStyle = m.col; ctx.font = "bold 11.5px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.label}   $${st.dispPrice ? fmt(st.dispPrice) : "--"}`, colX + 12, rowY - 4);
-        ctx.fillStyle = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
-        ctx.textAlign = "right"; ctx.fillText(st.side || "FLAT", colX + 404, rowY - 4);
-        drawFanFunnel(colX + 12, rowY + 8, 392, 54, st.hist, m.col);
-      });
+  const colX = 442 + (i % 2) * 432, rowY = 148 + Math.floor(i / 2) * 114;
+  const st = M[m.id];
+  const first = st.hist[0] || st.price || 1;
+  const chgPct = st.price ? ((st.price - first) / first) * 100 : 0;
+
+  ctx.fillStyle = "#0b1429"; ctx.fillRect(colX, rowY - 22, 416, 96);
+  ctx.strokeStyle = "#1d3257"; ctx.strokeRect(colX + 0.5, rowY - 21.5, 415, 95);
+
+  ctx.fillStyle = m.col; ctx.font = "bold 11.5px Consolas,monospace"; ctx.textAlign = "left";
+  ctx.fillText(`${m.label}  $${st.dispPrice ? fmt(st.dispPrice) : "--"}`, colX + 12, rowY - 4);
+
+  ctx.fillStyle = chgPct >= 0 ? "#38e8a8" : "#ff4d6d";
+  ctx.font = "10.5px Consolas,monospace";
+  ctx.fillText(`${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%`, colX + 275, rowY - 4);
+
+  ctx.fillStyle = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
+  ctx.font = "bold 11px Consolas,monospace";
+  ctx.textAlign = "right"; ctx.fillText(st.side || "FLAT", colX + 404, rowY - 4);
+
+  drawSpark(colX + 12, rowY + 8, 392, 54, st.hist, m.col);
+});
 
       panel(8, 392, 260, 620, "FEED METRICS", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f5c84c" : "#38e8a8");
       MARKETS.forEach((m, i) => {
