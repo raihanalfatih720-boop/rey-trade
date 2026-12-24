@@ -53,7 +53,6 @@
       M[m.id] = { price: 0, dispPrice: 0, prev: 0, side: null, entry: 0, notional: 0, cdUntil: 0, hist: [], pulse: 0 };
     });
 
-    // Bola sel heksagonal 3D lebih rapat
     const cells = [];
     const N_CELLS = 360, PHI = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < N_CELLS; i++) {
@@ -152,7 +151,6 @@
       const rotY = t * 0.34, rotX = 0.28 + Math.sin(t * 0.5) * 0.08;
       const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-      // Rim glow biru-cyan & core lembut
       const rim = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.28);
       rim.addColorStop(0, "rgba(56,232,168,0)");
       rim.addColorStop(0.65, "rgba(89,147,255,0.22)");
@@ -224,29 +222,56 @@
     }
 
     function drawSpark(x, y, w, h, arr, col) {
-  if (arr.length < 2) return;
-  const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
-  const pts = arr.map((v, i) => ({
-    px: x + (i / (arr.length - 1)) * w,
-    py: y + h - ((v - min) / span) * h
-  }));
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(pts[0].px, pts[0].py);
-  for (let i = 1; i < pts.length - 1; i++) {
-    ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
-  }
-  const last = pts[pts.length - 1];
-  ctx.lineTo(last.px, last.py);
-  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 7; ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.lineTo(last.px, y + h); ctx.lineTo(pts[0].px, y + h); ctx.closePath();
-  const grad = ctx.createLinearGradient(0, y, 0, y + h);
-  grad.addColorStop(0, col + "38");
-  grad.addColorStop(1, "rgba(11,20,41,0)");
-  ctx.fillStyle = grad; ctx.fill();
-  ctx.restore();
-}
+      if (arr.length < 2) return;
+      const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+      const pts = arr.map((v, i) => ({
+        px: x + (i / (arr.length - 1)) * w,
+        py: y + h - ((v - min) / span) * h
+      }));
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].px, pts[0].py);
+      for (let i = 1; i < pts.length - 1; i++) {
+        ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.px, last.py);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 7; ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineTo(last.px, y + h); ctx.lineTo(pts[0].px, y + h); ctx.closePath();
+      const grad = ctx.createLinearGradient(0, y, 0, y + h);
+      grad.addColorStop(0, col + "38");
+      grad.addColorStop(1, "rgba(11,20,41,0)");
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFanFunnel(x, y, w, h, arr, col) {
+      if (arr.length < 2) return;
+      const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+      const pts = arr.map((v, i) => ({
+        px: x + (i / (arr.length - 1)) * w,
+        py: y + h - ((v - min) / span) * h
+      }));
+      for (let k = -6; k <= 6; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + h * 0.55);
+        ctx.lineTo(x + w, y + h * 0.5 + k * (h * 0.075));
+        ctx.strokeStyle = k === 0 ? "rgba(245,200,76,0.35)" : "rgba(120,175,255,0.12)";
+        ctx.lineWidth = 1; ctx.stroke();
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0].px, pts[0].py);
+      for (let i = 1; i < pts.length - 1; i++) {
+        ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.px, last.py);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.stroke();
+      ctx.restore();
+    }
+
     function render(ms) {
       const t = ms / 1000, live = Date.now() - lastTick < 4000;
       displayBalance += (balance - displayBalance) * 0.12;
@@ -276,99 +301,9 @@
 
       panel(426, 94, 886, 290, "MULTI-MARKET MOMENTUM · 4 STREAMS", "BINANCE WS", "#5993ff");
       MARKETS.forEach((m, i) => {
-  const colX = 442 + (i % 2) * 432, rowY = 148 + Math.floor(i / 2) * 114;
-  const st = M[m.id];
-  const first = st.hist[0] || st.price || 1;
-  const chgPct = st.price ? ((st.price - first) / first) * 100 : 0;
+        const colX = 442 + (i % 2) * 432, rowY = 148 + Math.floor(i / 2) * 114;
+        const st = M[m.id];
+        const first = st.hist[0] || st.price || 1;
+        const chgPct = st.price ? ((st.price - first) / first) * 100 : 0;
 
-  ctx.fillStyle = "#0b1429"; ctx.fillRect(colX, rowY - 22, 416, 96);
-  ctx.strokeStyle = "#1d3257"; ctx.strokeRect(colX + 0.5, rowY - 21.5, 415, 95);
-
-  ctx.fillStyle = m.col; ctx.font = "bold 11.5px Consolas,monospace"; ctx.textAlign = "left";
-  ctx.fillText(`${m.label}  $${st.dispPrice ? fmt(st.dispPrice) : "--"}`, colX + 12, rowY - 4);
-
-  ctx.fillStyle = chgPct >= 0 ? "#38e8a8" : "#ff4d6d";
-  ctx.font = "10.5px Consolas,monospace";
-  ctx.fillText(`${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(2)}%`, colX + 275, rowY - 4);
-
-  ctx.fillStyle = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
-  ctx.font = "bold 11px Consolas,monospace";
-  ctx.textAlign = "right"; ctx.fillText(st.side || "FLAT", colX + 404, rowY - 4);
-
-  drawSpark(colX + 12, rowY + 8, 392, 54, st.hist, m.col);
-});
-
-      panel(8, 392, 260, 620, "FEED METRICS", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f5c84c" : "#38e8a8");
-      MARKETS.forEach((m, i) => {
-        const y = 450 + i * 130, st = M[m.id];
-        st.pulse *= 0.94;
-        const pct = Math.min(99, Math.max(12, Math.round(35 + st.pulse * 60 + (st.hist.length % 20))));
-        ctx.fillStyle = m.col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.id}  ${pct}%`, 20, y);
-        ctx.fillStyle = "#142440"; ctx.fillRect(20, y + 10, 236, 10);
-        ctx.fillStyle = m.col; ctx.fillRect(20, y + 10, (236 * pct) / 100, 10);
-      });
-
-      panel(276, 392, 680, 620, "NEURAL SHELL · HEX SPHERE", "ACTIVE", "#f5c84c");
-      drawHexSphere(616, 708, 224, t);
-
-      panel(964, 392, 348, 620, "DECISION STACK", "LIVE", "#38e8a8");
-      MARKETS.forEach((m, i) => {
-        const st = M[m.id], y = 446 + i * 132;
-        const col = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
-        ctx.fillStyle = "#0b1429"; ctx.fillRect(976, y - 24, 324, 96);
-        ctx.strokeStyle = col; ctx.strokeRect(976.5, y - 23.5, 323, 95);
-        ctx.fillStyle = col; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.label} · ${st.side || "FLAT"}`, 988, y);
-        ctx.fillStyle = "#e2ecff"; ctx.font = "11px Consolas,monospace";
-        ctx.fillText(`Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}`, 988, y + 26);
-        ctx.fillText(`Size: $${fmt(st.notional)}   CD: ${Math.max(0, Math.ceil((st.cdUntil - Date.now()) / 1000))}s`, 988, y + 50);
-      });
-
-      panel(8, 1020, 460, 528, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5993ff");
-      logs.slice(0, 26).forEach((item, i) => {
-        const y = 1054 + i * 19;
-        ctx.fillStyle = item.pnl === null ? "#e2ecff" : item.pnl >= 0 ? "#38e8a8" : "#ff4d6d";
-        ctx.font = "10.5px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`[${item.t}] ${item.text}`, 18, y);
-        if (item.pnl !== null) { ctx.textAlign = "right"; ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 458, y); }
-      });
-
-      panel(476, 1020, 460, 528, "RESOLUTION FUNNEL · EQUITY", `${curve.length} PTS`, "#f5c84c");
-      ctx.fillStyle = pnl >= 0 ? "#38e8a8" : "#ff4d6d"; ctx.font = "bold 28px Consolas,monospace"; ctx.textAlign = "left";
-      ctx.fillText(`${pnl >= 0 ? "UP" : "DOWN"} $${fmt(Math.abs(pnl))}`, 492, 1072);
-      drawFanFunnel(492, 1094, 428, 426, curve, pnl >= 0 ? "#38e8a8" : "#ff4d6d");
-
-      panel(944, 1020, 368, 528, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#38e8a8");
-      fills.forEach((f, i) => {
-        const y = 1058 + i * 38;
-        ctx.fillStyle = "#0b1429"; ctx.fillRect(956, y - 18, 344, 30);
-        ctx.fillStyle = f.side === "LONG" ? "#38e8a8" : "#ff4d6d"; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${f.side} ${f.id}`, 966, y + 1);
-        ctx.fillStyle = "#e2ecff"; ctx.font = "10px Consolas,monospace";
-        ctx.fillText(`@${fmt(f.price)}`, 1090, y + 1);
-        ctx.fillStyle = f.pnl >= 0 ? "#38e8a8" : "#ff4d6d"; ctx.textAlign = "right";
-        ctx.fillText(`${f.pnl >= 0 ? "+" : ""}${f.pnl.toFixed(4)}`, 1290, y + 1);
-      });
-
-      requestAnimationFrame(render);
-    }
-
-    document.getElementById("bRun").onclick = e => { running = !running; e.target.textContent = running ? "Jeda bot" : "Mulai bot"; e.target.classList.toggle("active", running); };
-    document.getElementById("bClose").onclick = () => MARKETS.forEach(m => closeMarket(m.id, "MANUAL"));
-    document.getElementById("bFee").onclick = e => { useFee = !useFee; e.target.textContent = `Fee 0.1%: ${useFee ? "AKTIF" : "MATI"}`; };
-    document.getElementById("bFeed").onclick = e => { wanted = !wanted; e.target.textContent = wanted ? "Putuskan data" : "Sambungkan data"; if (wanted) connect(); else if (ws) ws.close(); };
-    document.getElementById("bCsv").onclick = () => {
-      const csv = ["time,market,side,entry,exit,reason,pnl", ...rows.map(r => r.join(","))].join("\n");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "niulai4_polymarket_ui.csv"; a.click();
-    };
-    document.getElementById("bReset").onclick = () => {
-      balance = 1000; displayBalance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
-      MARKETS.forEach(m => { M[m.id].side = null; M[m.id].entry = 0; M[m.id].notional = 0; M[m.id].cdUntil = 0; });
-      pushLog("Reset saldo ke $1,000.00", null);
-    };
-    connect();
-    requestAnimationFrame(render);
-  </script>
-</body>
-</html>
+        ctx.fillStyle = "#0b142
