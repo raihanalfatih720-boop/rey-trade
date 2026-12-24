@@ -42,10 +42,20 @@ function sell(why,now){const got=acc.qty*S.bid*.999,pnl=got-acc.cost;acc.cash=go
  acc.rows.push([new Date().toISOString(),"JUAL",S.bid,why,pnl.toFixed(4)]);note(`JUAL ${num(S.bid)} ${why} ${pnl>=0?"+":""}${pnl.toFixed(2)}`)}
 function trade(now){
  if(now-acc.seen>2000)acc.streak=0;acc.seen=now;
- if(acc.qty){const ch=S.bid/acc.entry-1,why=ch>=.003?"take profit":ch<=-.0015?"stop loss":S.ratio<=-.3?"sinyal balik":null;if(why)sell(why,now)}
- else if(running){acc.streak=S.ratio>=.6?acc.streak+1:0;
-  if(acc.streak>=5&&now-acc.exit>=30000&&(!limit||acc.cash>980)){acc.cost=acc.cash;acc.entry=S.ask;acc.qty=acc.cash*.999/S.ask;acc.cash=0;acc.streak=0;
-   acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);note("BELI "+num(S.ask)+" sinyal OFI")}}
+ if(acc.qty){
+  // Keluar lebih responsif: Take profit +0.1%, Stop loss -0.08%, atau saat rasio balik turun < 0
+  const ch=S.bid/acc.entry-1,why=ch>=.001?"take profit":ch<=-.0008?"stop loss":S.ratio<0?"sinyal balik":null;
+  if(why)sell(why,now);
+ } else if(running){
+  // Ambang batas sinyal lebih sensitif (>= 0.1) dan tanpa menunggu 5x konfirmasi
+  acc.streak=S.ratio>=.1?acc.streak+1:0;
+  // Jeda antar transaksi dipercepat dari 30000 (30 detik) menjadi 1000 (1 detik)
+  if(acc.streak>=1&&now-acc.exit>=1000&&(!limit||acc.cash>980)){
+   acc.cost=acc.cash;acc.entry=S.ask;acc.qty=acc.cash*.999/S.ask;acc.cash=0;acc.streak=0;
+   acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);
+   note("BELI "+num(S.ask)+" sinyal OFI");
+  }
+ }
 }
 function onQuote(m,now){
  const v=[m.b,m.B,m.a,m.A].map(Number);if(!v.every(Number.isFinite))return;
