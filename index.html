@@ -71,8 +71,8 @@
 
     const M = {};
     MARKETS.forEach(m => {
-      M[m.id] = { price: 0, prev: 0, side: null, entry: 0, hist: [], pulse: 0 };
-    });
+  M[m.id] = { price: 0, prev: 0, side: null, entry: 0, notional: 0, cdUntil: 0, hist: [], pulse: 0 };
+});
 
     // Titik Torus 3D lebih padat untuk tampilan HD
     const torusPts = [];
