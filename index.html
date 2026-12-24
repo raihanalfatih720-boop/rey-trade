@@ -3,189 +3,119 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Q9 Terminal // BTC · XAUUSD · SOL · ETH</title>
+  <title>Q9 // Multi-Market Neural Terminal</title>
   <style>
     :root {
-      --bg: #070a14;
-      --panel: #0a0f1d;
-      --nav: #0d1122;
-      --line: #1b2540;
-      --text: #dbe4ff;
-      --muted: #6d7896;
-      --green: #3ee0a8;
-      --red: #f0364f;
-      --yellow: #f2c94c;
-      --blue: #5b8cff;
+      --bg: #050811;
+      --panel: #090e1a;
+      --bar: #0c1222;
+      --line: #1b2846;
+      --text: #dce6ff;
+      --muted: #6e7d9e;
+      --g: #3ee0a8;
+      --r: #f0364f;
+      --y: #f2c94c;
+      --b: #5b8cff;
+      --p: #9a7bff;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Consolas, "Roboto Mono", monospace; }
-    body { background: var(--bg); color: var(--text); font-size: 13px; }
+    body { background: var(--bg); color: var(--text); font-size: 12px; }
     nav {
-      position: sticky; top: 0; z-index: 10;
+      position: sticky; top: 0; z-index: 20;
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
-      padding: 8px; background: var(--nav); border-bottom: 1px solid var(--line);
+      padding: 8px; background: var(--bar); border-bottom: 1px solid var(--line);
     }
     button {
-      font: inherit; color: var(--yellow); background: #141c33;
-      border: 1px solid var(--yellow); border-radius: 4px; padding: 6px 13px;
+      font: inherit; color: var(--y); background: #121b33;
+      border: 1px solid var(--y); border-radius: 4px; padding: 5px 12px;
       cursor: pointer; font-weight: bold;
     }
-    button.active { background: var(--green); color: #061018; border-color: var(--green); }
-    .wrap { max-width: 1100px; margin: 12px auto 28px; padding: 0 12px; }
-    .top-bar {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; background: var(--panel); border: 1px solid var(--line); padding: 10px 14px;
+    button.active { background: var(--g); color: #051018; border-color: var(--g); }
+    .stage { max-width: 1240px; margin: 10px auto 24px; padding: 0 10px; }
+    canvas {
+      display: block; width: 100%; height: auto;
+      background: var(--panel); border: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .q9 {
-      width: 32px; height: 32px; display: grid; place-items: center;
-      background: #3f6fd8; color: #fff; font-weight: bold; font-size: 12px;
+    .bottom-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px; margin-top: 8px;
     }
-    .ticker {
-      display: flex; align-items: center; gap: 10px;
-      background: var(--nav); border: 1px solid var(--line); border-top: none;
-      padding: 6px 10px; overflow: hidden; white-space: nowrap; font-size: 12px;
+    .card {
+      background: var(--panel); border: 1px solid var(--line); padding: 10px;
     }
-    .live-pill { background: var(--red); color: #fff; padding: 2px 8px; font-weight: bold; font-size: 11px; }
-    .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px; margin-top: 10px;
-    }
-    .panel { background: var(--panel); border: 1px solid var(--line); padding: 12px; }
-    .panel-title {
-      display: flex; justify-content: space-between; font-size: 11px; font-weight: bold;
-      color: var(--text); border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 8px;
-    }
-    .kpi-val { font-size: 24px; font-weight: bold; }
-    .markets {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 10px; margin-top: 10px;
-    }
-    .price { font-size: 20px; font-weight: bold; margin: 4px 0; }
-    .badge { display: inline-block; padding: 2px 7px; font-size: 11px; font-weight: bold; border-radius: 3px; }
-    .long { background: rgba(62, 224, 168, 0.16); color: var(--green); }
-    .short { background: rgba(240, 54, 79, 0.16); color: var(--red); }
-    .flat { background: rgba(242, 201, 76, 0.16); color: var(--yellow); }
-    .muted { color: var(--muted); font-size: 11px; margin-top: 6px; }
-    .logs { margin-top: 10px; max-height: 250px; overflow-y: auto; font-size: 12px; }
-    .log-row { padding: 3px 0; border-bottom: 1px solid #121b33; }
-    .pos { color: var(--green); }
-    .neg { color: var(--red); }
-    .foot {
-      margin-top: 10px; background: var(--nav); border: 1px solid var(--line);
-      padding: 8px; text-align: center; color: var(--yellow); font-size: 11px; font-weight: bold;
-    }
+    .card-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .card-price { font-size: 18px; font-weight: bold; }
+    .tag { display: inline-block; margin-top: 5px; padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; }
+    .long { background: rgba(62,224,168,.16); color: var(--g); }
+    .short { background: rgba(240,54,79,.16); color: var(--r); }
+    .flat { background: rgba(242,201,76,.16); color: var(--y); }
   </style>
 </head>
 <body>
   <nav>
     <button id="bRun">Mulai bot</button>
-    <button id="bClose">Tutup semua posisi</button>
+    <button id="bClose">Tutup semua</button>
     <button id="bFee">Fee 0.1%: MATI</button>
     <button id="bFeed">Putuskan data</button>
     <button id="bCsv">Unduh CSV</button>
     <button id="bReset">Ulang dari awal</button>
   </nav>
 
-  <div class="wrap">
-    <div class="top-bar">
-      <div class="brand">
-        <div class="q9">Q9</div>
-        <div>
-          <div style="color:#7fa4ff;font-weight:bold;font-size:14px;">OFI TERMINAL // BTC · XAUUSD · SOL · ETH</div>
-          <div style="color:var(--yellow);font-size:11px;">DATA BINANCE LIVE · SIMULASI 500ms · LOT 1</div>
-        </div>
-      </div>
-      <div style="text-align:right;">
-        <div id="clock" style="font-weight:bold;">--:--:--</div>
-        <div id="wsState" style="font-size:11px;color:var(--yellow);">MENUNGGU DATA</div>
-      </div>
-    </div>
-
-    <div class="ticker">
-      <span class="live-pill" id="liveBadge">● LIVE FEED</span>
-      <span id="tickerText">Menunggu tick Binance...</span>
-    </div>
-
-    <div class="kpi-grid">
-      <div class="panel">
-        <div class="panel-title"><span>▲ DOMPET SIMULASI</span><span id="botTag" style="color:var(--yellow);">● JEDA</span></div>
-        <div class="kpi-val" id="equity" style="color:var(--green);">1,000.00</div>
-        <div class="muted">Saldo USDT</div>
-      </div>
-      <div class="panel">
-        <div class="panel-title"><span>▲ TRANSAKSI</span><span>TOTAL</span></div>
-        <div class="kpi-val" id="trades">0</div>
-        <div class="muted">Open-Close selesai</div>
-      </div>
-      <div class="panel">
-        <div class="panel-title"><span>▲ WINRATE</span><span>AKURASI</span></div>
-        <div class="kpi-val" id="winrate">-</div>
-        <div class="muted">Rasio PnL positif</div>
-      </div>
-      <div class="panel">
-        <div class="panel-title"><span>▲ PROFIL</span><span>HFT</span></div>
-        <div class="kpi-val" style="font-size:18px;color:var(--blue);">0.5s / LOT 1</div>
-        <div class="muted">4 pasar aktif</div>
-      </div>
-    </div>
-
-    <div class="markets" id="marketCards"></div>
-
-    <div class="panel logs">
-      <div class="panel-title"><span>▲ AGENT BUS · LOG EKSEKUSI</span><span id="rowCount">0 AKSI</span></div>
-      <div id="logList"></div>
-    </div>
-
-    <div class="foot">
-      SIMULASI 4 PASAR (BTCUSDT · PAXGUSDT/XAUUSD · SOLUSDT · ETHUSDT) · SIKLUS 0,5 DTK · LOT 1 · TANPA UANG ASLI
-    </div>
+  <div class="stage">
+    <canvas id="ui" width="1220" height="1180"></canvas>
+    <div class="bottom-grid" id="marketCards"></div>
   </div>
 
   <script>
     const MARKETS = [
-      { id: "BTCUSDT", name: "BITCOIN (BTCUSDT)" },
-      { id: "PAXGUSDT", name: "XAUUSD (PAXGUSDT)" },
-      { id: "SOLUSDT", name: "SOLANA (SOLUSDT)" },
-      { id: "ETHUSDT", name: "ETHEREUM (ETHUSDT)" }
+      { id: "BTCUSDT", label: "BTC / USDT" },
+      { id: "PAXGUSDT", label: "XAUUSD (PAXG)" },
+      { id: "SOLUSDT", label: "SOL / USDT" },
+      { id: "ETHUSDT", label: "ETH / USDT" }
     ];
     const LOT = 1, INTERVAL_MS = 500;
-    let running = false, useFee = false, wanted = true, ws = null;
-    let balance = 1000, trades = 0, wins = 0, rows = [];
-    const M = {};
-    MARKETS.forEach(m => M[m.id] = { price: 0, prev: 0, side: null, entry: 0 });
+    const canvas = document.getElementById("ui");
+    const ctx = canvas.getContext("2d");
 
-    const fmt = (v, d = 2) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-    const nowClock = () => new Date().toLocaleTimeString("id-ID", { hour12: false });
+    let running = false, useFee = false, wanted = true, ws = null;
+    let balance = 1000, trades = 0, wins = 0, rows = [], logs = [], fills = [];
+    let lastTick = 0, pingMs = 42, curve = [1000];
+
+    const M = {};
+    MARKETS.forEach(m => M[m.id] = { price: 0, prev: 0, side: null, entry: 0, hist: [] });
+
+    // Bangun titik torus 3D untuk panel Neural Shell
+    const torusPts = [];
+    const R_MAJOR = 155, r_MINOR = 58;
+    for (let i = 0; i < 68; i++) {
+      const u = (i / 68) * Math.PI * 2;
+      for (let j = 0; j < 26; j++) {
+        const v = (j / 26) * Math.PI * 2;
+        const x = (R_MAJOR + r_MINOR * Math.cos(v)) * Math.cos(u);
+        const y = r_MINOR * Math.sin(v) * 0.72;
+        const z = (R_MAJOR + r_MINOR * Math.cos(v)) * Math.sin(u);
+        torusPts.push({ x, y, z, gold: (i + j) % 7 === 0 });
+      }
+    }
+
+    const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "--";
+    const clock = () => new Date().toLocaleTimeString("id-ID", { hour12: false });
 
     document.getElementById("marketCards").innerHTML = MARKETS.map(m => `
-      <div class="panel">
-        <div class="panel-title"><span>▲ ${m.name}</span><span id="tag-${m.id}" style="color:var(--muted);">LIVE</span></div>
-        <div class="price" id="p-${m.id}">--</div>
-        <span class="badge flat" id="pos-${m.id}">FLAT</span>
-        <div class="muted" id="e-${m.id}">Entry: -</div>
+      <div class="card">
+        <div class="card-head"><span>▲ ${m.label}</span><span id="tag-${m.id}">LIVE</span></div>
+        <div class="card-price" id="p-${m.id}">--</div>
+        <span class="tag flat" id="pos-${m.id}">FLAT</span>
+        <div style="color:#6e7d9e;font-size:11px;margin-top:5px;" id="e-${m.id}">Entry: -</div>
       </div>
     `).join("");
 
-    function addLog(msg, cls = "") {
-      const el = document.getElementById("logList");
-      const d = document.createElement("div");
-      d.className = `log-row ${cls}`;
-      d.textContent = `[${nowClock()}] ${msg}`;
-      el.prepend(d);
-      while (el.children.length > 80) el.lastChild.remove();
+    function pushLog(text, pnl = null) {
+      logs.unshift({ t: clock(), text, pnl });
+      if (logs.length > 35) logs.pop();
     }
 
-    function renderKPI() {
-      const eq = document.getElementById("equity");
-      eq.textContent = fmt(balance);
-      eq.style.color = balance >= 1000 ? "var(--green)" : "var(--red)";
-      document.getElementById("trades").textContent = trades;
-      document.getElementById("winrate").textContent = trades ? Math.round((wins / trades) * 100) + "%" : "-";
-      document.getElementById("rowCount").textContent = rows.length + " AKSI";
-      document.getElementById("clock").textContent = nowClock();
-    }
-
-    function closeMarket(id, reason = "CYCLE") {
+    function closeMarket(id, reason = "0.5s") {
       const st = M[id];
       if (!st.side || !st.price) return;
       const raw = st.side === "LONG" ? (st.price - st.entry) * LOT : (st.entry - st.price) * LOT;
@@ -195,37 +125,38 @@
       trades++;
       if (pnl > 0) wins++;
       rows.push([new Date().toISOString(), id, st.side, st.entry, st.price, reason, pnl.toFixed(4)]);
-      addLog(`CLOSE ${st.side} ${id} @ ${fmt(st.price)} (${reason}) | PnL: ${pnl >= 0 ? "+" : ""}${pnl.toFixed(4)}`, pnl >= 0 ? "pos" : "neg");
-      st.side = null; st.entry = 0;
+      fills.unshift({ id, side: st.side, pnl });
+      if (fills.length > 10) fills.pop();
+      pushLog(`CLOSE ${st.side} ${id} @ ${fmt(st.price)} (${reason})`, pnl);
+      st.side = null;
+      st.entry = 0;
     }
 
     function connect() {
       if (!wanted) return;
       const streams = MARKETS.map(m => `${m.id.toLowerCase()}@trade`).join("/");
       ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${streams}`);
-      ws.onopen = () => {
-        document.getElementById("wsState").textContent = "DATA LIVE";
-        document.getElementById("wsState").style.color = "var(--green)";
-        document.getElementById("liveBadge").style.background = "var(--green)";
-        document.getElementById("liveBadge").style.color = "#061018";
-      };
+      ws.onopen = () => pushLog("WS connected: BTC, XAUUSD(PAXG), SOL, ETH", null);
       ws.onmessage = e => {
+        const t0 = performance.now();
         const msg = JSON.parse(e.data);
         const d = msg.data;
         if (!d || !d.s || !M[d.s]) return;
-        M[d.s].price = parseFloat(d.p);
-        document.getElementById(`p-${d.s}`).textContent = "$" + fmt(M[d.s].price);
-        document.getElementById("tickerText").textContent = MARKETS.map(m => `${m.id}: ${M[m.id].price ? fmt(M[m.id].price) : "--"}`).join("  ·  ");
+        const p = parseFloat(d.p);
+        const st = M[d.s];
+        st.price = p;
+        st.hist.push(p);
+        if (st.hist.length > 60) st.hist.shift();
+        lastTick = Date.now();
+        pingMs = Math.max(8, Math.min(280, Math.round(pingMs * 0.85 + (performance.now() - t0) * 12)));
+        document.getElementById(`p-${d.s}`).textContent = "$" + fmt(p);
       };
       ws.onclose = () => {
-        document.getElementById("wsState").textContent = wanted ? "RECONNECT..." : "TERPUTUS";
-        document.getElementById("wsState").style.color = "var(--red)";
         if (wanted) setTimeout(connect, 1500);
       };
     }
 
     setInterval(() => {
-      renderKPI();
       if (!running) return;
       MARKETS.forEach(m => {
         const st = M[m.id];
@@ -236,50 +167,231 @@
         if (st.prev > 0 && st.price !== st.prev) {
           st.side = st.price > st.prev ? "LONG" : "SHORT";
           st.entry = st.price;
-          badge.textContent = `${st.side} (LOT ${LOT})`;
-          badge.className = `badge ${st.side === "LONG" ? "long" : "short"}`;
+          badge.textContent = `${st.side} · LOT ${LOT}`;
+          badge.className = `tag ${st.side === "LONG" ? "long" : "short"}`;
           entryEl.textContent = `Entry: $${fmt(st.entry)}`;
-          addLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)} (Lot ${LOT})`);
+          pushLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)}`, null);
         } else {
           badge.textContent = "FLAT";
-          badge.className = "badge flat";
+          badge.className = "tag flat";
           entryEl.textContent = "Entry: -";
         }
         st.prev = st.price;
       });
-      renderKPI();
+      curve.push(balance);
+      if (curve.length > 90) curve.shift();
     }, INTERVAL_MS);
+
+    function box(x, y, w, h, title, right = "", rightCol = "#3ee0a8") {
+      ctx.fillStyle = "#090e1a";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#1b2846";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = "#dce6ff";
+      ctx.font = "bold 11px Consolas,monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("▲ " + title, x + 10, y + 16);
+      if (right) {
+        ctx.fillStyle = rightCol;
+        ctx.textAlign = "right";
+        ctx.fillText(right, x + w - 10, y + 16);
+      }
+      ctx.beginPath();
+      ctx.moveTo(x, y + 23);
+      ctx.lineTo(x + w, y + 23);
+      ctx.strokeStyle = "#16213b";
+      ctx.stroke();
+    }
+
+    function drawSpark(x, y, w, h, arr, col) {
+      if (arr.length < 2) return;
+      const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+      ctx.beginPath();
+      arr.forEach((v, i) => {
+        const px = x + (i / (arr.length - 1)) * w;
+        const py = y + h - ((v - min) / span) * h;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function drawTorus(cx, cy, t) {
+      const rotY = t * 0.45, rotX = 0.62;
+      const cyX = Math.cos(rotX), syX = Math.sin(rotX);
+      const cyY = Math.cos(rotY), syY = Math.sin(rotY);
+
+      const projected = torusPts.map((p, idx) => {
+        const x1 = p.x * cyY - p.z * syY;
+        const z1 = p.x * syY + p.z * cyY;
+        const y2 = p.y * cyX - z1 * syX;
+        const z2 = p.y * syX + z1 * cyX;
+        const k = 520 / (520 - z2);
+        return { sx: cx + x1 * k * 0.72, sy: cy + y2 * k * 0.72, z: z2, gold: p.gold, idx };
+      }).sort((a, b) => a.z - b.z);
+
+      projected.forEach(pt => {
+        const alpha = Math.max(0.15, Math.min(0.95, (pt.z + 230) / 460));
+        if (pt.idx % 9 === 0) {
+          ctx.beginPath();
+          ctx.moveTo(pt.sx, pt.sy);
+          ctx.lineTo(pt.sx + (pt.sx - cx) * 0.16, pt.sy + (pt.sy - cy) * 0.16);
+          ctx.strokeStyle = pt.gold ? `rgba(242,201,76,${alpha * 0.65})` : `rgba(127,164,255,${alpha * 0.45})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, pt.gold ? 2.4 : 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = pt.gold ? `rgba(242,201,76,${alpha})` : `rgba(195,214,255,${alpha})`;
+        ctx.fill();
+      });
+    }
+
+    function render(ms) {
+      const t = ms / 1000;
+      const live = Date.now() - lastTick < 4000;
+      const pnlTotal = balance - 1000;
+
+      ctx.fillStyle = "#050811";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Header
+      box(8, 8, 1204, 52, "NIULAI4 // MULTI-MARKET HFT TERMINAL", live ? "● LIVE WS" : "● STANDBY", live ? "#3ee0a8" : "#f0364f");
+      ctx.fillStyle = "#7fa4ff";
+      ctx.font = "11px Consolas,monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("BTCUSDT · XAUUSD(PAXG) · SOLUSDT · ETHUSDT  |  CYCLE 500ms  |  LOT 1", 20, 46);
+      ctx.fillStyle = "#dce6ff";
+      ctx.font = "bold 13px Consolas,monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${clock()}   LATENCY ${pingMs}ms`, 1200, 46);
+
+      // Ticker strip
+      ctx.fillStyle = "#0c1222";
+      ctx.fillRect(8, 66, 1204, 26);
+      ctx.fillStyle = "#f0364f";
+      ctx.fillRect(14, 71, 86, 16);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 10px Consolas,monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("● LIVE FEED", 57, 82);
+      ctx.fillStyle = "#dce6ff";
+      ctx.textAlign = "left";
+      ctx.fillText(MARKETS.map(m => `${m.id}: ${M[m.id].price ? fmt(M[m.id].price) : "--"}`).join("   ·   "), 114, 83);
+
+      // Row 1: Wallet, Multi-Chart, Latency & Ladder
+      box(8, 100, 320, 290, "WALLET · SIM PNL", running ? "BOT ON" : "PAUSED", running ? "#3ee0a8" : "#f2c94c");
+      ctx.fillStyle = pnlTotal >= 0 ? "#3ee0a8" : "#f0364f";
+      ctx.font = "bold 36px Consolas,monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`${pnlTotal >= 0 ? "+" : ""}$${fmt(pnlTotal)}`, 20, 170);
+      ctx.fillStyle = "#dce6ff";
+      ctx.font = "12px Consolas,monospace";
+      ctx.fillText(`Saldo: $${fmt(balance)}   Trades: ${trades}   Win: ${trades ? Math.round(wins / trades * 100) + "%" : "-"}`, 20, 202);
+      drawSpark(20, 224, 296, 145, curve, pnlTotal >= 0 ? "#3ee0a8" : "#f0364f");
+
+      box(336, 100, 520, 290, "MULTI-MARKET MOMENTUM", "4 STREAMS", "#5b8cff");
+      MARKETS.forEach((m, idx) => {
+        const y = 138 + idx * 60;
+        const st = M[m.id];
+        ctx.fillStyle = "#dce6ff";
+        ctx.font = "bold 11px Consolas,monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`${m.id}  $${st.price ? fmt(st.price) : "--"}`, 350, y);
+        ctx.fillStyle = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
+        ctx.textAlign = "right";
+        ctx.fillText(st.side || "FLAT", 842, y);
+        drawSpark(350, y + 6, 492, 34, st.hist, idx % 2 === 0 ? "#3ee0a8" : "#5b8cff");
+      });
+
+      box(864, 100, 348, 290, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#f2c94c");
+      fills.forEach((f, i) => {
+        const y = 142 + i * 23;
+        ctx.fillStyle = "#0e172c";
+        ctx.fillRect(876, y - 13, 324, 19);
+        ctx.fillStyle = f.side === "LONG" ? "#3ee0a8" : "#f0364f";
+        ctx.font = "bold 11px Consolas,monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`${f.side} ${f.id}`, 884, y);
+        ctx.fillStyle = f.pnl >= 0 ? "#3ee0a8" : "#f0364f";
+        ctx.textAlign = "right";
+        ctx.fillText(`${f.pnl >= 0 ? "+" : ""}$${f.pnl.toFixed(4)}`, 1192, y);
+      });
+
+      // Row 2: Neural Shell Torus + Decision Stack
+      box(8, 398, 848, 430, "NEURAL SHELL · TORUS FLOW", "LOT 1 · 500ms", "#9a7bff");
+      drawTorus(432, 622, t);
+
+      box(864, 398, 348, 430, "DECISION STACK", "LIVE", "#3ee0a8");
+      MARKETS.forEach((m, i) => {
+        const st = M[m.id];
+        const y = 446 + i * 90;
+        const col = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
+        ctx.fillStyle = "#0e1629";
+        ctx.fillRect(876, y - 16, 324, 72);
+        ctx.strokeStyle = col;
+        ctx.strokeRect(876.5, y - 15.5, 323, 71);
+        ctx.fillStyle = col;
+        ctx.font = "bold 12px Consolas,monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`${m.id} · ${st.side || "FLAT"}`, 888, y + 6);
+        ctx.fillStyle = "#dce6ff";
+        ctx.font = "11px Consolas,monospace";
+        ctx.fillText(`Price: $${st.price ? fmt(st.price) : "--"}  Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}`, 888, y + 28);
+      });
+
+      // Row 3: Execution Tape + Resolution Funnel
+      box(8, 836, 600, 336, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5b8cff");
+      logs.slice(0, 16).forEach((item, i) => {
+        const y = 876 + i * 17.5;
+        ctx.fillStyle = item.pnl === null ? "#dce6ff" : item.pnl >= 0 ? "#3ee0a8" : "#f0364f";
+        ctx.font = "11px Consolas,monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`[${item.t}] ${item.text}`, 20, y);
+        if (item.pnl !== null) {
+          ctx.textAlign = "right";
+          ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 594, y);
+        }
+      });
+
+      box(616, 836, 596, 336, "RESOLUTION FUNNEL · EQUITY CURVE", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f2c94c" : "#3ee0a8");
+      drawSpark(634, 882, 560, 250, curve, "#3ee0a8");
+
+      requestAnimationFrame(render);
+    }
 
     document.getElementById("bRun").onclick = e => {
       running = !running;
       e.target.textContent = running ? "Jeda bot" : "Mulai bot";
       e.target.classList.toggle("active", running);
-      document.getElementById("botTag").textContent = running ? "● AKTIF" : "● JEDA";
-      document.getElementById("botTag").style.color = running ? "var(--green)" : "var(--yellow)";
     };
-    document.getElementById("bClose").onclick = () => { MARKETS.forEach(m => closeMarket(m.id, "MANUAL")); renderKPI(); };
-    document.getElementById("bFee").onclick = e => { useFee = !useFee; e.target.textContent = `Fee 0.1%: ${useFee ? "AKTIF" : "MATI"}`; };
+    document.getElementById("bClose").onclick = () => MARKETS.forEach(m => closeMarket(m.id, "MANUAL"));
+    document.getElementById("bFee").onclick = e => {
+      useFee = !useFee;
+      e.target.textContent = `Fee 0.1%: ${useFee ? "AKTIF" : "MATI"}`;
+    };
     document.getElementById("bFeed").onclick = e => {
       wanted = !wanted;
       e.target.textContent = wanted ? "Putuskan data" : "Sambungkan data";
       if (wanted) connect(); else if (ws) ws.close();
     };
     document.getElementById("bCsv").onclick = () => {
-      const csv = ["waktu,pasar,arah,entry,exit,alasan,pnl", ...rows.map(r => r.join(","))].join("\n");
+      const csv = ["time,market,side,entry,exit,reason,pnl", ...rows.map(r => r.join(","))].join("\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      a.download = "multi_market_trades.csv";
+      a.download = "neural_hft_trades.csv";
       a.click();
     };
     document.getElementById("bReset").onclick = () => {
-      balance = 1000; trades = 0; wins = 0; rows = [];
+      balance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
       MARKETS.forEach(m => { M[m.id].side = null; M[m.id].entry = 0; });
-      document.getElementById("logList").innerHTML = "";
-      renderKPI();
+      pushLog("Reset saldo ke $1,000.00", null);
     };
 
     connect();
-    renderKPI();
+    requestAnimationFrame(render);
   </script>
 </body>
 </html>
