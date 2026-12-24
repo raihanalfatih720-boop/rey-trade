@@ -3,52 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Q9 // Multi-Market Neural Terminal</title>
+  <title>NIULAI4 // Q9 Multi-Market HD Terminal</title>
   <style>
     :root {
-      --bg: #050811;
-      --panel: #090e1a;
-      --bar: #0c1222;
-      --line: #1b2846;
+      --bg: #04070f;
+      --bar: #0a1020;
+      --line: #1a2744;
       --text: #dce6ff;
-      --muted: #6e7d9e;
-      --g: #3ee0a8;
-      --r: #f0364f;
       --y: #f2c94c;
-      --b: #5b8cff;
-      --p: #9a7bff;
+      --g: #3ee0a8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Consolas, "Roboto Mono", monospace; }
-    body { background: var(--bg); color: var(--text); font-size: 12px; }
+    body { background: var(--bg); color: var(--text); overflow-x: hidden; }
     nav {
       position: sticky; top: 0; z-index: 20;
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
       padding: 8px; background: var(--bar); border-bottom: 1px solid var(--line);
     }
     button {
-      font: inherit; color: var(--y); background: #121b33;
+      font: inherit; font-size: 12px; color: var(--y); background: #101930;
       border: 1px solid var(--y); border-radius: 4px; padding: 5px 12px;
       cursor: pointer; font-weight: bold;
     }
-    button.active { background: var(--g); color: #051018; border-color: var(--g); }
-    .stage { max-width: 1240px; margin: 10px auto 24px; padding: 0 10px; }
+    button.active { background: var(--g); color: #041018; border-color: var(--g); }
+    .stage { max-width: 1320px; margin: 8px auto 24px; padding: 0 8px; }
     canvas {
       display: block; width: 100%; height: auto;
-      background: var(--panel); border: 1px solid var(--line);
+      background: #060a14; border: 1px solid var(--line);
     }
-    .bottom-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 8px; margin-top: 8px;
-    }
-    .card {
-      background: var(--panel); border: 1px solid var(--line); padding: 10px;
-    }
-    .card-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-    .card-price { font-size: 18px; font-weight: bold; }
-    .tag { display: inline-block; margin-top: 5px; padding: 2px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; }
-    .long { background: rgba(62,224,168,.16); color: var(--g); }
-    .short { background: rgba(240,54,79,.16); color: var(--r); }
-    .flat { background: rgba(242,201,76,.16); color: var(--y); }
   </style>
 </head>
 <body>
@@ -60,59 +42,62 @@
     <button id="bCsv">Unduh CSV</button>
     <button id="bReset">Ulang dari awal</button>
   </nav>
-
-  <div class="stage">
-    <canvas id="ui" width="1220" height="1180"></canvas>
-    <div class="bottom-grid" id="marketCards"></div>
-  </div>
+  <div class="stage"><canvas id="ui"></canvas></div>
 
   <script>
-    const MARKETS = [
-      { id: "BTCUSDT", label: "BTC / USDT" },
-      { id: "PAXGUSDT", label: "XAUUSD (PAXG)" },
-      { id: "SOLUSDT", label: "SOL / USDT" },
-      { id: "ETHUSDT", label: "ETH / USDT" }
-    ];
-    const LOT = 1, INTERVAL_MS = 500;
+    const W = 1280, H = 1140;
     const canvas = document.getElementById("ui");
     const ctx = canvas.getContext("2d");
 
+    function fitHD() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", fitHD);
+    fitHD();
+
+    const MARKETS = [
+      { id: "BTCUSDT", label: "BTC / USDT", col: "#3ee0a8" },
+      { id: "PAXGUSDT", label: "XAUUSD (PAXG)", col: "#f2c94c" },
+      { id: "SOLUSDT", label: "SOL / USDT", col: "#5b8cff" },
+      { id: "ETHUSDT", label: "ETH / USDT", col: "#a78bfa" }
+    ];
+    const LOT = 1, INTERVAL_MS = 500;
     let running = false, useFee = false, wanted = true, ws = null;
     let balance = 1000, trades = 0, wins = 0, rows = [], logs = [], fills = [];
-    let lastTick = 0, pingMs = 42, curve = [1000];
+    let lastTick = 0, pingMs = 12, curve = [1000];
 
     const M = {};
-    MARKETS.forEach(m => M[m.id] = { price: 0, prev: 0, side: null, entry: 0, hist: [] });
+    MARKETS.forEach(m => {
+      M[m.id] = { price: 0, prev: 0, side: null, entry: 0, hist: [], pulse: 0 };
+    });
 
-    // Bangun titik torus 3D untuk panel Neural Shell
+    // Titik Torus 3D lebih padat untuk tampilan HD
     const torusPts = [];
-    const R_MAJOR = 155, r_MINOR = 58;
-    for (let i = 0; i < 68; i++) {
-      const u = (i / 68) * Math.PI * 2;
-      for (let j = 0; j < 26; j++) {
-        const v = (j / 26) * Math.PI * 2;
-        const x = (R_MAJOR + r_MINOR * Math.cos(v)) * Math.cos(u);
-        const y = r_MINOR * Math.sin(v) * 0.72;
-        const z = (R_MAJOR + r_MINOR * Math.cos(v)) * Math.sin(u);
-        torusPts.push({ x, y, z, gold: (i + j) % 7 === 0 });
+    const R_MAJOR = 165, r_MINOR = 62;
+    for (let i = 0; i < 84; i++) {
+      const u = (i / 84) * Math.PI * 2;
+      for (let j = 0; j < 32; j++) {
+        const v = (j / 32) * Math.PI * 2;
+        const jitter = (Math.sin(i * 12.7 + j * 4.3) * 0.5 + 0.5);
+        torusPts.push({
+          x: (R_MAJOR + r_MINOR * Math.cos(v)) * Math.cos(u),
+          y: r_MINOR * Math.sin(v) * 0.72,
+          z: (R_MAJOR + r_MINOR * Math.cos(v)) * Math.sin(u),
+          gold: (i + j) % 6 === 0,
+          spike: jitter > 0.86
+        });
       }
     }
 
     const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "--";
     const clock = () => new Date().toLocaleTimeString("id-ID", { hour12: false });
 
-    document.getElementById("marketCards").innerHTML = MARKETS.map(m => `
-      <div class="card">
-        <div class="card-head"><span>▲ ${m.label}</span><span id="tag-${m.id}">LIVE</span></div>
-        <div class="card-price" id="p-${m.id}">--</div>
-        <span class="tag flat" id="pos-${m.id}">FLAT</span>
-        <div style="color:#6e7d9e;font-size:11px;margin-top:5px;" id="e-${m.id}">Entry: -</div>
-      </div>
-    `).join("");
-
     function pushLog(text, pnl = null) {
       logs.unshift({ t: clock(), text, pnl });
-      if (logs.length > 35) logs.pop();
+      if (logs.length > 40) logs.pop();
     }
 
     function closeMarket(id, reason = "0.5s") {
@@ -125,35 +110,31 @@
       trades++;
       if (pnl > 0) wins++;
       rows.push([new Date().toISOString(), id, st.side, st.entry, st.price, reason, pnl.toFixed(4)]);
-      fills.unshift({ id, side: st.side, pnl });
+      fills.unshift({ id, side: st.side, pnl, price: st.price });
       if (fills.length > 10) fills.pop();
       pushLog(`CLOSE ${st.side} ${id} @ ${fmt(st.price)} (${reason})`, pnl);
-      st.side = null;
-      st.entry = 0;
+      st.side = null; st.entry = 0;
     }
 
     function connect() {
       if (!wanted) return;
       const streams = MARKETS.map(m => `${m.id.toLowerCase()}@trade`).join("/");
       ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${streams}`);
-      ws.onopen = () => pushLog("WS connected: BTC, XAUUSD(PAXG), SOL, ETH", null);
+      ws.onopen = () => pushLog("WS LIVE: BTC · XAUUSD(PAXG) · SOL · ETH", null);
       ws.onmessage = e => {
         const t0 = performance.now();
-        const msg = JSON.parse(e.data);
-        const d = msg.data;
+        const d = JSON.parse(e.data).data;
         if (!d || !d.s || !M[d.s]) return;
         const p = parseFloat(d.p);
         const st = M[d.s];
         st.price = p;
+        st.pulse = 1;
         st.hist.push(p);
-        if (st.hist.length > 60) st.hist.shift();
+        if (st.hist.length > 72) st.hist.shift();
         lastTick = Date.now();
-        pingMs = Math.max(8, Math.min(280, Math.round(pingMs * 0.85 + (performance.now() - t0) * 12)));
-        document.getElementById(`p-${d.s}`).textContent = "$" + fmt(p);
+        pingMs = Math.max(6, Math.min(240, Math.round(pingMs * 0.88 + (performance.now() - t0) * 14)));
       };
-      ws.onclose = () => {
-        if (wanted) setTimeout(connect, 1500);
-      };
+      ws.onclose = () => { if (wanted) setTimeout(connect, 1500); };
     }
 
     setInterval(() => {
@@ -162,91 +143,136 @@
         const st = M[m.id];
         if (!st.price) return;
         if (st.side) closeMarket(m.id, "0.5s");
-        const badge = document.getElementById(`pos-${m.id}`);
-        const entryEl = document.getElementById(`e-${m.id}`);
         if (st.prev > 0 && st.price !== st.prev) {
           st.side = st.price > st.prev ? "LONG" : "SHORT";
           st.entry = st.price;
-          badge.textContent = `${st.side} · LOT ${LOT}`;
-          badge.className = `tag ${st.side === "LONG" ? "long" : "short"}`;
-          entryEl.textContent = `Entry: $${fmt(st.entry)}`;
-          pushLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)}`, null);
-        } else {
-          badge.textContent = "FLAT";
-          badge.className = "tag flat";
-          entryEl.textContent = "Entry: -";
+          pushLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)} (Lot ${LOT})`, null);
         }
         st.prev = st.price;
       });
       curve.push(balance);
-      if (curve.length > 90) curve.shift();
+      if (curve.length > 100) curve.shift();
     }, INTERVAL_MS);
 
-    function box(x, y, w, h, title, right = "", rightCol = "#3ee0a8") {
-      ctx.fillStyle = "#090e1a";
+    function panel(x, y, w, h, title, right = "", rightCol = "#3ee0a8") {
+      ctx.fillStyle = "#080d1a";
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#1b2846";
+      ctx.strokeStyle = "#192642";
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       ctx.fillStyle = "#dce6ff";
-      ctx.font = "bold 11px Consolas,monospace";
+      ctx.font = "bold 10.5px Consolas,monospace";
       ctx.textAlign = "left";
-      ctx.fillText("▲ " + title, x + 10, y + 16);
+      ctx.fillText("▲ " + title, x + 10, y + 15);
       if (right) {
         ctx.fillStyle = rightCol;
         ctx.textAlign = "right";
-        ctx.fillText(right, x + w - 10, y + 16);
+        ctx.fillText(right, x + w - 10, y + 15);
       }
       ctx.beginPath();
-      ctx.moveTo(x, y + 23);
-      ctx.lineTo(x + w, y + 23);
-      ctx.strokeStyle = "#16213b";
+      ctx.moveTo(x, y + 22);
+      ctx.lineTo(x + w, y + 22);
+      ctx.strokeStyle = "#15203a";
       ctx.stroke();
     }
 
-    function drawSpark(x, y, w, h, arr, col) {
+    function drawSmoothLine(x, y, w, h, arr, col, fillAlpha = 0.14) {
       if (arr.length < 2) return;
       const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+      const pts = arr.map((v, i) => ({
+        px: x + (i / (arr.length - 1)) * w,
+        py: y + h - ((v - min) / span) * h
+      }));
+
+      ctx.save();
       ctx.beginPath();
-      arr.forEach((v, i) => {
-        const px = x + (i / (arr.length - 1)) * w;
-        const py = y + h - ((v - min) / span) * h;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      });
+      ctx.moveTo(pts[0].px, pts[0].py);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const xc = (pts[i].px + pts[i + 1].px) / 2;
+        const yc = (pts[i].py + pts[i + 1].py) / 2;
+        ctx.quadraticCurveTo(pts[i].px, pts[i].py, xc, yc);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.px, last.py);
+
       ctx.strokeStyle = col;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 7;
       ctx.stroke();
+
+      // Area gradient di bawah kurva
+      ctx.shadowBlur = 0;
+      ctx.lineTo(last.px, y + h);
+      ctx.lineTo(pts[0].px, y + h);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, y, 0, y + h);
+      grad.addColorStop(0, col + Math.round(fillAlpha * 255).toString(16).padStart(2, "0"));
+      grad.addColorStop(1, "rgba(8,13,26,0)");
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawThread(x1, y1, x2, y2, col, t, phase = 0) {
+      const cx1 = x1 + (x2 - x1) * 0.45;
+      const cx2 = x2 - (x2 - x1) * 0.45;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.bezierCurveTo(cx1, y1, cx2, y2, x2, y2);
+      ctx.strokeStyle = col + "66";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      // Partikel cahaya berjalan di sepanjang benang
+      for (let k = 0; k < 2; k++) {
+        const q = (t * 0.35 + phase + k * 0.5) % 1;
+        const iq = 1 - q;
+        const px = iq**3 * x1 + 3 * iq**2 * q * cx1 + 3 * iq * q**2 * cx2 + q**3 * x2;
+        const py = iq**3 * y1 + 3 * iq**2 * q * y1 + 3 * iq * q**2 * y2 + q**3 * y2;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     function drawTorus(cx, cy, t) {
-      const rotY = t * 0.45, rotX = 0.62;
-      const cyX = Math.cos(rotX), syX = Math.sin(rotX);
-      const cyY = Math.cos(rotY), syY = Math.sin(rotY);
+      const rotY = t * 0.38, rotX = 0.64;
+      const cX = Math.cos(rotX), sX = Math.sin(rotX);
+      const cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-      const projected = torusPts.map((p, idx) => {
-        const x1 = p.x * cyY - p.z * syY;
-        const z1 = p.x * syY + p.z * cyY;
-        const y2 = p.y * cyX - z1 * syX;
-        const z2 = p.y * syX + z1 * cyX;
-        const k = 520 / (520 - z2);
-        return { sx: cx + x1 * k * 0.72, sy: cy + y2 * k * 0.72, z: z2, gold: p.gold, idx };
+      const proj = torusPts.map(p => {
+        const x1 = p.x * cY - p.z * sY;
+        const z1 = p.x * sY + p.z * cY;
+        const y2 = p.y * cX - z1 * sX;
+        const z2 = p.y * sX + z1 * cX;
+        const k = 560 / (560 - z2);
+        return { sx: cx + x1 * k * 0.72, sy: cy + y2 * k * 0.72, z: z2, gold: p.gold, spike: p.spike };
       }).sort((a, b) => a.z - b.z);
 
-      projected.forEach(pt => {
-        const alpha = Math.max(0.15, Math.min(0.95, (pt.z + 230) / 460));
-        if (pt.idx % 9 === 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      proj.forEach(pt => {
+        const a = Math.max(0.14, Math.min(0.95, (pt.z + 240) / 480));
+        if (pt.spike) {
           ctx.beginPath();
           ctx.moveTo(pt.sx, pt.sy);
-          ctx.lineTo(pt.sx + (pt.sx - cx) * 0.16, pt.sy + (pt.sy - cy) * 0.16);
-          ctx.strokeStyle = pt.gold ? `rgba(242,201,76,${alpha * 0.65})` : `rgba(127,164,255,${alpha * 0.45})`;
-          ctx.lineWidth = 1;
+          ctx.lineTo(pt.sx + (pt.sx - cx) * 0.19, pt.sy + (pt.sy - cy) * 0.19);
+          ctx.strokeStyle = pt.gold ? `rgba(242,201,76,${a * 0.55})` : `rgba(110,160,255,${a * 0.42})`;
+          ctx.lineWidth = 0.9;
           ctx.stroke();
         }
+        ctx.fillStyle = pt.gold ? `rgba(242,201,76,${a})` : `rgba(190,215,255,${a})`;
         ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, pt.gold ? 2.4 : 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = pt.gold ? `rgba(242,201,76,${alpha})` : `rgba(195,214,255,${alpha})`;
+        ctx.arc(pt.sx, pt.sy, pt.gold ? 2.1 : 1.35, 0, Math.PI * 2);
         ctx.fill();
       });
+      ctx.restore();
     }
 
     function render(ms) {
@@ -254,144 +280,19 @@
       const live = Date.now() - lastTick < 4000;
       const pnlTotal = balance - 1000;
 
-      ctx.fillStyle = "#050811";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#04070f";
+      ctx.fillRect(0, 0, W, H);
 
       // Header
-      box(8, 8, 1204, 52, "NIULAI4 // MULTI-MARKET HFT TERMINAL", live ? "● LIVE WS" : "● STANDBY", live ? "#3ee0a8" : "#f0364f");
-      ctx.fillStyle = "#7fa4ff";
-      ctx.font = "11px Consolas,monospace";
-      ctx.textAlign = "left";
-      ctx.fillText("BTCUSDT · XAUUSD(PAXG) · SOLUSDT · ETHUSDT  |  CYCLE 500ms  |  LOT 1", 20, 46);
+      panel(8, 8, W - 16, 48, "NIULAI4 // MULTI-MARKET HFT TERMINAL", live ? "● LIVE WS" : "● STANDBY", live ? "#3ee0a8" : "#f0364f");
+      ctx.fillStyle = "#7fa4ff"; ctx.font = "11px Consolas,monospace"; ctx.textAlign = "left";
+      ctx.fillText("BTCUSDT · XAUUSD(PAXG) · SOLUSDT · ETHUSDT  |  CYCLE 500ms  |  LOT 1  |  HD RENDER", 20, 44);
+      ctx.fillStyle = "#dce6ff"; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "right";
+      ctx.fillText(`${clock()}   LATENCY ${pingMs}ms`, W - 20, 44);
+
+      // Live Ticker Bar
+      ctx.fillStyle = "#0a1020"; ctx.fillRect(8, 62, W - 16, 24);
+      ctx.fillStyle = "#f0364f"; ctx.fillRect(14, 66, 84, 16);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 10px Consolas,monospace"; ctx.textAlign = "center";
+      ctx.fillText("● LIVE FEED", 56, 77);
       ctx.fillStyle = "#dce6ff";
-      ctx.font = "bold 13px Consolas,monospace";
-      ctx.textAlign = "right";
-      ctx.fillText(`${clock()}   LATENCY ${pingMs}ms`, 1200, 46);
-
-      // Ticker strip
-      ctx.fillStyle = "#0c1222";
-      ctx.fillRect(8, 66, 1204, 26);
-      ctx.fillStyle = "#f0364f";
-      ctx.fillRect(14, 71, 86, 16);
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 10px Consolas,monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("● LIVE FEED", 57, 82);
-      ctx.fillStyle = "#dce6ff";
-      ctx.textAlign = "left";
-      ctx.fillText(MARKETS.map(m => `${m.id}: ${M[m.id].price ? fmt(M[m.id].price) : "--"}`).join("   ·   "), 114, 83);
-
-      // Row 1: Wallet, Multi-Chart, Latency & Ladder
-      box(8, 100, 320, 290, "WALLET · SIM PNL", running ? "BOT ON" : "PAUSED", running ? "#3ee0a8" : "#f2c94c");
-      ctx.fillStyle = pnlTotal >= 0 ? "#3ee0a8" : "#f0364f";
-      ctx.font = "bold 36px Consolas,monospace";
-      ctx.textAlign = "left";
-      ctx.fillText(`${pnlTotal >= 0 ? "+" : ""}$${fmt(pnlTotal)}`, 20, 170);
-      ctx.fillStyle = "#dce6ff";
-      ctx.font = "12px Consolas,monospace";
-      ctx.fillText(`Saldo: $${fmt(balance)}   Trades: ${trades}   Win: ${trades ? Math.round(wins / trades * 100) + "%" : "-"}`, 20, 202);
-      drawSpark(20, 224, 296, 145, curve, pnlTotal >= 0 ? "#3ee0a8" : "#f0364f");
-
-      box(336, 100, 520, 290, "MULTI-MARKET MOMENTUM", "4 STREAMS", "#5b8cff");
-      MARKETS.forEach((m, idx) => {
-        const y = 138 + idx * 60;
-        const st = M[m.id];
-        ctx.fillStyle = "#dce6ff";
-        ctx.font = "bold 11px Consolas,monospace";
-        ctx.textAlign = "left";
-        ctx.fillText(`${m.id}  $${st.price ? fmt(st.price) : "--"}`, 350, y);
-        ctx.fillStyle = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
-        ctx.textAlign = "right";
-        ctx.fillText(st.side || "FLAT", 842, y);
-        drawSpark(350, y + 6, 492, 34, st.hist, idx % 2 === 0 ? "#3ee0a8" : "#5b8cff");
-      });
-
-      box(864, 100, 348, 290, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#f2c94c");
-      fills.forEach((f, i) => {
-        const y = 142 + i * 23;
-        ctx.fillStyle = "#0e172c";
-        ctx.fillRect(876, y - 13, 324, 19);
-        ctx.fillStyle = f.side === "LONG" ? "#3ee0a8" : "#f0364f";
-        ctx.font = "bold 11px Consolas,monospace";
-        ctx.textAlign = "left";
-        ctx.fillText(`${f.side} ${f.id}`, 884, y);
-        ctx.fillStyle = f.pnl >= 0 ? "#3ee0a8" : "#f0364f";
-        ctx.textAlign = "right";
-        ctx.fillText(`${f.pnl >= 0 ? "+" : ""}$${f.pnl.toFixed(4)}`, 1192, y);
-      });
-
-      // Row 2: Neural Shell Torus + Decision Stack
-      box(8, 398, 848, 430, "NEURAL SHELL · TORUS FLOW", "LOT 1 · 500ms", "#9a7bff");
-      drawTorus(432, 622, t);
-
-      box(864, 398, 348, 430, "DECISION STACK", "LIVE", "#3ee0a8");
-      MARKETS.forEach((m, i) => {
-        const st = M[m.id];
-        const y = 446 + i * 90;
-        const col = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#f0364f" : "#f2c94c";
-        ctx.fillStyle = "#0e1629";
-        ctx.fillRect(876, y - 16, 324, 72);
-        ctx.strokeStyle = col;
-        ctx.strokeRect(876.5, y - 15.5, 323, 71);
-        ctx.fillStyle = col;
-        ctx.font = "bold 12px Consolas,monospace";
-        ctx.textAlign = "left";
-        ctx.fillText(`${m.id} · ${st.side || "FLAT"}`, 888, y + 6);
-        ctx.fillStyle = "#dce6ff";
-        ctx.font = "11px Consolas,monospace";
-        ctx.fillText(`Price: $${st.price ? fmt(st.price) : "--"}  Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}`, 888, y + 28);
-      });
-
-      // Row 3: Execution Tape + Resolution Funnel
-      box(8, 836, 600, 336, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5b8cff");
-      logs.slice(0, 16).forEach((item, i) => {
-        const y = 876 + i * 17.5;
-        ctx.fillStyle = item.pnl === null ? "#dce6ff" : item.pnl >= 0 ? "#3ee0a8" : "#f0364f";
-        ctx.font = "11px Consolas,monospace";
-        ctx.textAlign = "left";
-        ctx.fillText(`[${item.t}] ${item.text}`, 20, y);
-        if (item.pnl !== null) {
-          ctx.textAlign = "right";
-          ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 594, y);
-        }
-      });
-
-      box(616, 836, 596, 336, "RESOLUTION FUNNEL · EQUITY CURVE", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f2c94c" : "#3ee0a8");
-      drawSpark(634, 882, 560, 250, curve, "#3ee0a8");
-
-      requestAnimationFrame(render);
-    }
-
-    document.getElementById("bRun").onclick = e => {
-      running = !running;
-      e.target.textContent = running ? "Jeda bot" : "Mulai bot";
-      e.target.classList.toggle("active", running);
-    };
-    document.getElementById("bClose").onclick = () => MARKETS.forEach(m => closeMarket(m.id, "MANUAL"));
-    document.getElementById("bFee").onclick = e => {
-      useFee = !useFee;
-      e.target.textContent = `Fee 0.1%: ${useFee ? "AKTIF" : "MATI"}`;
-    };
-    document.getElementById("bFeed").onclick = e => {
-      wanted = !wanted;
-      e.target.textContent = wanted ? "Putuskan data" : "Sambungkan data";
-      if (wanted) connect(); else if (ws) ws.close();
-    };
-    document.getElementById("bCsv").onclick = () => {
-      const csv = ["time,market,side,entry,exit,reason,pnl", ...rows.map(r => r.join(","))].join("\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      a.download = "neural_hft_trades.csv";
-      a.click();
-    };
-    document.getElementById("bReset").onclick = () => {
-      balance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
-      MARKETS.forEach(m => { M[m.id].side = null; M[m.id].entry = 0; });
-      pushLog("Reset saldo ke $1,000.00", null);
-    };
-
-    connect();
-    requestAnimationFrame(render);
-  </script>
-</body>
-</html>
