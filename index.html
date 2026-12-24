@@ -64,7 +64,7 @@
       { id: "SOLUSDT", label: "SOL / USDT", col: "#5b8cff" },
       { id: "ETHUSDT", label: "ETH / USDT", col: "#a78bfa" }
     ];
-    const LOT = 1, INTERVAL_MS = 500;
+    const RISK_PCT = 0.02, INTERVAL_MS = 2500, COOLDOWN_MS = 10000, MIN_MOVE_PCT = 0.003;
     let running = false, useFee = false, wanted = true, ws = null;
     let balance = 1000, trades = 0, wins = 0, rows = [], logs = [], fills = [];
     let lastTick = 0, pingMs = 12, curve = [1000];
@@ -100,21 +100,22 @@
       if (logs.length > 40) logs.pop();
     }
 
-    function closeMarket(id, reason = "0.5s") {
-      const st = M[id];
-      if (!st.side || !st.price) return;
-      const raw = st.side === "LONG" ? (st.price - st.entry) * LOT : (st.entry - st.price) * LOT;
-      const fee = useFee ? (st.entry + st.price) * LOT * 0.001 : 0;
-      const pnl = raw - fee;
-      balance += pnl;
-      trades++;
-      if (pnl > 0) wins++;
-      rows.push([new Date().toISOString(), id, st.side, st.entry, st.price, reason, pnl.toFixed(4)]);
-      fills.unshift({ id, side: st.side, pnl, price: st.price });
-      if (fills.length > 10) fills.pop();
-      pushLog(`CLOSE ${st.side} ${id} @ ${fmt(st.price)} (${reason})`, pnl);
-      st.side = null; st.entry = 0;
-    }
+    function closeMarket(id, reason = "EXIT") {
+  const st = M[id];
+  if (!st.side || !st.price || !st.notional) return;
+  const ch = st.side === "LONG" ? (st.price / st.entry - 1) : (st.entry / st.price - 1);
+  const fee = useFee ? st.notional * 0.002 : 0;
+  const pnl = st.notional * ch - fee;
+  balance += pnl;
+  trades++;
+  if (pnl > 0) wins++;
+  if (pnl < 0) st.cdUntil = Date.now() + COOLDOWN_MS;
+  rows.push([new Date().toISOString(), id, st.side, st.entry, st.price, reason, pnl.toFixed(4)]);
+  fills.unshift({ id, side: st.side, pnl, price: st.price });
+  if (fills.length > 10) fills.pop();
+  pushLog(`CLOSE ${st.side} ${id} @ ${fmt(st.price)} (${reason})`, pnl);
+  st.side = null; st.entry = 0; st.notional = 0;
+}
 
     function connect() {
       if (!wanted) return;
@@ -138,22 +139,30 @@
     }
 
     setInterval(() => {
-      if (!running) return;
-      MARKETS.forEach(m => {
-        const st = M[m.id];
-        if (!st.price) return;
-        if (st.side) closeMarket(m.id, "0.5s");
-        if (st.prev > 0 && st.price !== st.prev) {
-          st.side = st.price > st.prev ? "LONG" : "SHORT";
-          st.entry = st.price;
-          pushLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)} (Lot ${LOT})`, null);
-        }
-        st.prev = st.price;
-      });
-      curve.push(balance);
-      if (curve.length > 100) curve.shift();
-    }, INTERVAL_MS);
-
+  if (!running || balance <= 0) return;
+  const now = Date.now();
+  MARKETS.forEach(m => {
+    const st = M[m.id];
+    if (!st.price) return;
+    if (st.side) {
+      const ch = st.side === "LONG" ? (st.price / st.entry - 1) : (st.entry / st.price - 1);
+      if (ch >= 0.006) return closeMarket(m.id, "TP");
+      if (ch <= -0.003) return closeMarket(m.id, "SL");
+      return;
+    }
+    if (now < st.cdUntil || !st.prev) { st.prev = st.price; return; }
+    const diff = (st.price - st.prev) / st.prev;
+    if (Math.abs(diff) >= MIN_MOVE_PCT) {
+      st.side = diff > 0 ? "LONG" : "SHORT";
+      st.entry = st.price;
+      st.notional = Math.max(10, balance * RISK_PCT);
+      pushLog(`OPEN ${st.side} ${m.id} @ ${fmt(st.entry)} ($${fmt(st.notional)})`, null);
+    }
+    st.prev = st.price;
+  });
+  curve.push(balance);
+  if (curve.length > 100) curve.shift();
+}, INTERVAL_MS);
     function panel(x, y, w, h, title, right = "", rightCol = "#3ee0a8") {
       ctx.fillStyle = "#080d1a";
       ctx.fillRect(x, y, w, h);
