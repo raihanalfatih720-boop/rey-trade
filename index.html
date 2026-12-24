@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>NIULAI4 // POLYMARKET BOT UI</title>
   <style>
-    :root { --bg:#04070e; --bar:#09101f; --line:#1a2b4a; --text:#dce8ff; --y:#f2c94c; --g:#3ee0a8; --r:#ff4d67; --b:#5b8cff; }
+    :root { --bg:#03060d; --bar:#080f1d; --line:#182a4a; --text:#e2ecff; --y:#f5c84c; --g:#38e8a8; --r:#ff4d6d; --b:#5993ff; }
     * { box-sizing:border-box; margin:0; padding:0; font-family:Consolas,"Roboto Mono",monospace; }
     body { background:var(--bg); color:var(--text); overflow-x:hidden; }
     nav { position:sticky; top:0; z-index:20; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; padding:8px; background:var(--bar); border-bottom:1px solid var(--line); }
-    button { font:inherit; font-size:12px; color:var(--y); background:#101a30; border:1px solid var(--y); border-radius:4px; padding:5px 12px; cursor:pointer; font-weight:bold; }
+    button { font:inherit; font-size:12px; color:var(--y); background:#0f192e; border:1px solid var(--y); border-radius:4px; padding:5px 12px; cursor:pointer; font-weight:bold; }
     button.active { background:var(--g); color:#041018; border-color:var(--g); }
     .stage { max-width:1360px; margin:8px auto 24px; padding:0 8px; }
-    canvas { display:block; width:100%; height:auto; background:#050913; border:1px solid var(--line); }
+    canvas { display:block; width:100%; height:auto; background:#050914; border:1px solid var(--line); }
   </style>
 </head>
 <body>
@@ -39,23 +39,23 @@
     fitHD();
 
     const MARKETS = [
-      { id: "BTCUSDT", label: "BTC / USDT", col: "#3ee0a8" },
-      { id: "PAXGUSDT", label: "XAUUSD (PAXG)", col: "#f2c94c" },
-      { id: "SOLUSDT", label: "SOL / USDT", col: "#5b8cff" },
-      { id: "ETHUSDT", label: "ETH / USDT", col: "#a78bfa" }
+      { id: "BTCUSDT", label: "BTC / USDT", col: "#38e8a8" },
+      { id: "PAXGUSDT", label: "XAUUSD (PAXG)", col: "#f5c84c" },
+      { id: "SOLUSDT", label: "SOL / USDT", col: "#5993ff" },
+      { id: "ETHUSDT", label: "ETH / USDT", col: "#b084ff" }
     ];
     const RISK_PCT = 0.02, INTERVAL_MS = 2500, COOLDOWN_MS = 10000, MIN_MOVE_PCT = 0.003;
     let running = false, useFee = false, wanted = true, ws = null;
-    let balance = 1000, trades = 0, wins = 0, rows = [], logs = [], fills = [];
+    let balance = 1000, displayBalance = 1000, trades = 0, wins = 0, rows = [], logs = [], fills = [];
     let lastTick = 0, pingMs = 12, curve = [1000];
     const M = {};
     MARKETS.forEach(m => {
-      M[m.id] = { price: 0, prev: 0, side: null, entry: 0, notional: 0, cdUntil: 0, hist: [], pulse: 0 };
+      M[m.id] = { price: 0, dispPrice: 0, prev: 0, side: null, entry: 0, notional: 0, cdUntil: 0, hist: [], pulse: 0 };
     });
 
-    // Fibonacci sphere untuk bola sel heksagonal 3D seperti di video
+    // Bola sel heksagonal 3D lebih rapat
     const cells = [];
-    const N_CELLS = 260, PHI = Math.PI * (3 - Math.sqrt(5));
+    const N_CELLS = 360, PHI = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < N_CELLS; i++) {
       const y = 1 - (i / (N_CELLS - 1)) * 2;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
@@ -64,8 +64,8 @@
         x: Math.cos(theta) * r,
         y,
         z: Math.sin(theta) * r,
-        active: i % 13 === 0,
-        phase: (i * 0.37) % (Math.PI * 2)
+        active: i % 11 === 0,
+        phase: (i * 0.43) % (Math.PI * 2)
       });
     }
 
@@ -103,6 +103,7 @@
         if (!d || !d.s || !M[d.s]) return;
         const p = parseFloat(d.p);
         const st = M[d.s];
+        if (!st.dispPrice) st.dispPrice = p;
         st.price = p; st.pulse = 1;
         st.hist.push(p);
         if (st.hist.length > 90) st.hist.shift();
@@ -138,75 +139,90 @@
       if (curve.length > 140) curve.shift();
     }, INTERVAL_MS);
 
-    function panel(x, y, w, h, title, right = "", rightCol = "#3ee0a8") {
-      ctx.fillStyle = "#070c18"; ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#1a2a47"; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-      ctx.fillStyle = "#dce8ff"; ctx.font = "bold 10.5px Consolas,monospace"; ctx.textAlign = "left";
+    function panel(x, y, w, h, title, right = "", rightCol = "#38e8a8") {
+      ctx.fillStyle = "#070d1b"; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#1a2d4f"; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = "#e2ecff"; ctx.font = "bold 10.5px Consolas,monospace"; ctx.textAlign = "left";
       ctx.fillText("▲ " + title, x + 10, y + 16);
       if (right) { ctx.fillStyle = rightCol; ctx.textAlign = "right"; ctx.fillText(right, x + w - 10, y + 16); }
-      ctx.beginPath(); ctx.moveTo(x, y + 23); ctx.lineTo(x + w, y + 23); ctx.strokeStyle = "#14223b"; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y + 23); ctx.lineTo(x + w, y + 23); ctx.strokeStyle = "#142440"; ctx.stroke();
     }
 
     function drawHexSphere(cx, cy, radius, t) {
-  const rotY = t * 0.25, rotX = 0.22;
-  const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
+      const rotY = t * 0.34, rotX = 0.28 + Math.sin(t * 0.5) * 0.08;
+      const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-  const bgGrad = ctx.createRadialGradient(cx - radius * 0.25, cy - radius * 0.25, radius * 0.08, cx, cy, radius * 1.4);
-  bgGrad.addColorStop(0, "rgba(91,140,255,0.22)");
-  bgGrad.addColorStop(0.55, "rgba(16,34,68,0.12)");
-  bgGrad.addColorStop(1, "rgba(4,7,14,0)");
-  ctx.fillStyle = bgGrad;
-  ctx.beginPath(); ctx.arc(cx, cy, radius * 1.4, 0, Math.PI * 2); ctx.fill();
+      // Rim glow biru-cyan & core lembut
+      const rim = ctx.createRadialGradient(cx, cy, radius * 0.72, cx, cy, radius * 1.28);
+      rim.addColorStop(0, "rgba(56,232,168,0)");
+      rim.addColorStop(0.65, "rgba(89,147,255,0.22)");
+      rim.addColorStop(1, "rgba(3,6,13,0)");
+      ctx.fillStyle = rim;
+      ctx.beginPath(); ctx.arc(cx, cy, radius * 1.28, 0, Math.PI * 2); ctx.fill();
 
-  const proj = cells.map((c, idx) => {
-    const x1 = c.x * cY - c.z * sY, z1 = c.x * sY + c.z * cY;
-    const y2 = c.y * cX - z1 * sX, z2 = c.y * sX + z1 * cX;
-    const light = Math.max(0.15, (x1 * -0.45 + y2 * -0.55 + z2 * 0.7 + 1) * 0.5);
-    return { sx: cx + x1 * radius, sy: cy + y2 * radius, z: z2, light, idx, active: c.active, phase: c.phase };
-  }).sort((a, b) => a.z - b.z);
+      const spec = ctx.createRadialGradient(cx - radius * 0.38, cy - radius * 0.38, radius * 0.04, cx - radius * 0.2, cy - radius * 0.2, radius * 1.05);
+      spec.addColorStop(0, "rgba(155,215,255,0.24)");
+      spec.addColorStop(0.5, "rgba(18,42,84,0.12)");
+      spec.addColorStop(1, "rgba(4,7,14,0)");
+      ctx.fillStyle = spec;
+      ctx.beginPath(); ctx.arc(cx, cy, radius * 1.05, 0, Math.PI * 2); ctx.fill();
 
-  proj.forEach(pt => {
-    if (pt.z < -0.22) return;
-    const depth = (pt.z + 1) / 2;
-    const r = Math.max(4.5, radius * 0.078 * (0.5 + depth * 0.58));
-    const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + pt.phase);
+      const proj = cells.map((c, idx) => {
+        const x1 = c.x * cY - c.z * sY, z1 = c.x * sY + c.z * cY;
+        const y2 = c.y * cX - z1 * sX, z2 = c.y * sX + z1 * cX;
+        const light = Math.max(0.12, (x1 * -0.45 + y2 * -0.55 + z2 * 0.72 + 1) * 0.5);
+        return { sx: cx + x1 * radius, sy: cy + y2 * radius, z: z2, light, idx, active: c.active, phase: c.phase };
+      }).sort((a, b) => a.z - b.z);
 
-    ctx.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
-      const hx = pt.sx + Math.cos(ang) * r;
-      const hy = pt.sy + Math.sin(ang) * r;
-      if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      proj.forEach(pt => {
+        if (pt.z < -0.25) return;
+        const depth = (pt.z + 1) / 2;
+        const r = Math.max(4, radius * 0.068 * (0.48 + depth * 0.58));
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.1 + pt.phase);
+
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+          const hx = pt.sx + Math.cos(ang) * r;
+          const hy = pt.sy + Math.sin(ang) * r;
+          if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = `rgba(14,${Math.round(38 + pt.light * 88)},${Math.round(82 + pt.light * 155)},${0.2 + depth * 0.45})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(120,200,255,${0.12 + pt.light * 0.45})`;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, r * (0.3 + pulse * 0.14), 0, Math.PI * 2);
+        ctx.fillStyle = pt.active && pulse > 0.58
+          ? `rgba(56,232,168,${0.55 + pt.light * 0.45})`
+          : `rgba(245,200,76,${0.22 + pt.light * 0.68})`;
+        ctx.fill();
+
+        if (pt.active && pt.z > 0.32) {
+          const travel = (t * 0.45 + pt.phase) % 1;
+          const ang = Math.atan2(pt.sy - cy, pt.sx - cx);
+          const tx = cx + Math.cos(ang) * (radius * 1.48);
+          const ty = cy + Math.sin(ang) * (radius * 1.48);
+          const grad = ctx.createLinearGradient(pt.sx, pt.sy, tx, ty);
+          grad.addColorStop(0, "rgba(245,200,76,0.55)");
+          grad.addColorStop(1, "rgba(56,232,168,0)");
+          ctx.beginPath(); ctx.moveTo(pt.sx, pt.sy); ctx.lineTo(tx, ty);
+          ctx.strokeStyle = grad; ctx.lineWidth = 1.05; ctx.stroke();
+
+          const px = pt.sx + (tx - pt.sx) * travel;
+          const py = pt.sy + (ty - pt.sy) * travel;
+          ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = "#38e8a8"; ctx.fill();
+        }
+      });
+      ctx.restore();
     }
-    ctx.closePath();
 
-    const gVal = Math.round(35 + pt.light * 75);
-    const bVal = Math.round(75 + pt.light * 135);
-    ctx.fillStyle = `rgba(16,${gVal},${bVal},${0.32 + depth * 0.62})`;
-    ctx.fill();
-    ctx.strokeStyle = `rgba(135,195,255,${0.18 + pt.light * 0.55})`;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(pt.sx, pt.sy, r * 0.34, 0, Math.PI * 2);
-    ctx.fillStyle = pt.active && pulse > 0.65
-      ? `rgba(62,224,168,${0.55 + pt.light * 0.45})`
-      : `rgba(242,201,76,${0.25 + pt.light * 0.7})`;
-    ctx.fill();
-
-    if (pt.active && pt.z > 0.35) {
-      const ang = Math.atan2(pt.sy - cy, pt.sx - cx);
-      const tx = cx + Math.cos(ang) * (radius * 1.46);
-      const ty = cy + Math.sin(ang) * (radius * 1.46);
-      const gradLine = ctx.createLinearGradient(pt.sx, pt.sy, tx, ty);
-      gradLine.addColorStop(0, "rgba(242,201,76,0.45)");
-      gradLine.addColorStop(1, "rgba(242,201,76,0)");
-      ctx.beginPath(); ctx.moveTo(pt.sx, pt.sy); ctx.lineTo(tx, ty);
-      ctx.strokeStyle = gradLine; ctx.lineWidth = 1.1; ctx.stroke();
-    }
-  });
-}
     function drawFanFunnel(x, y, w, h, arr, col) {
       if (arr.length < 2) return;
       const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
@@ -214,110 +230,115 @@
         px: x + (i / (arr.length - 1)) * w,
         py: y + h - ((v - min) / span) * h
       }));
-      // Garis kipas probabilitas seperti di video
       for (let k = -6; k <= 6; k++) {
         ctx.beginPath();
         ctx.moveTo(x, y + h * 0.55);
         ctx.lineTo(x + w, y + h * 0.5 + k * (h * 0.075));
-        ctx.strokeStyle = k === 0 ? "rgba(242,201,76,0.35)" : "rgba(120,160,255,0.13)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.strokeStyle = k === 0 ? "rgba(245,200,76,0.35)" : "rgba(120,175,255,0.12)";
+        ctx.lineWidth = 1; ctx.stroke();
       }
+      ctx.save();
       ctx.beginPath();
-      pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py));
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      ctx.moveTo(pts[0].px, pts[0].py);
+      for (let i = 1; i < pts.length - 1; i++) {
+        ctx.quadraticCurveTo(pts[i].px, pts[i].py, (pts[i].px + pts[i + 1].px) / 2, (pts[i].py + pts[i + 1].py) / 2);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.px, last.py);
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.stroke();
+      ctx.restore();
     }
 
     function render(ms) {
-      const t = ms / 1000, live = Date.now() - lastTick < 4000, pnl = balance - 1000;
-      ctx.fillStyle = "#04070e"; ctx.fillRect(0, 0, W, H);
+      const t = ms / 1000, live = Date.now() - lastTick < 4000;
+      displayBalance += (balance - displayBalance) * 0.12;
+      const pnl = displayBalance - 1000;
 
-      // Header & Live Strip
-      panel(8, 8, W - 16, 46, "NIULAI4 // POLYMARKET BOT UI", live ? "● LIVE WS" : "● STANDBY", live ? "#3ee0a8" : "#ff4d67");
-      ctx.fillStyle = "#dce8ff"; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "right";
+      ctx.fillStyle = "#03060d"; ctx.fillRect(0, 0, W, H);
+      panel(8, 8, W - 16, 46, "NIULAI4 // POLYMARKET BOT UI", live ? "● LIVE WS" : "● STANDBY", live ? "#38e8a8" : "#ff4d6d");
+      ctx.fillStyle = "#e2ecff"; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "right";
       ctx.fillText(`${clock()} UTC  |  LATENCY ${pingMs}ms`, W - 20, 42);
 
-      ctx.fillStyle = "#0a1122"; ctx.fillRect(8, 60, W - 16, 26);
-      ctx.fillStyle = "#ff4d67"; ctx.fillRect(14, 65, 86, 16);
+      ctx.fillStyle = "#0a1224"; ctx.fillRect(8, 60, W - 16, 26);
+      ctx.fillStyle = "#ff4d6d"; ctx.fillRect(14, 65, 86, 16);
       ctx.fillStyle = "#fff"; ctx.font = "bold 10px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillText("● LIVE FEED", 57, 76);
-      ctx.fillStyle = "#dce8ff"; ctx.textAlign = "left";
-      ctx.fillText(MARKETS.map(m => `${m.id}: $${M[m.id].price ? fmt(M[m.id].price) : "--"}`).join("   ·   "), 114, 77);
+      ctx.fillStyle = "#e2ecff"; ctx.textAlign = "left";
+      ctx.fillText(MARKETS.map(m => {
+        const st = M[m.id];
+        if (st.price) st.dispPrice += (st.price - st.dispPrice) * 0.15;
+        return `${m.id}: $${st.dispPrice ? fmt(st.dispPrice) : "--"}`;
+      }).join("   ·   "), 114, 77);
 
-      // Baris 1: Wallet (kiri) | Momentum & Market Grid (kanan)
-      panel(8, 94, 410, 290, "WALLET · SIM PNL", running ? "BOT ON" : "PAUSED", running ? "#3ee0a8" : "#f2c94c");
-      ctx.fillStyle = pnl >= 0 ? "#3ee0a8" : "#ff4d67"; ctx.font = "bold 40px Consolas,monospace"; ctx.textAlign = "left";
+      panel(8, 94, 410, 290, "WALLET · SIM PNL", running ? "BOT ON" : "PAUSED", running ? "#38e8a8" : "#f5c84c");
+      ctx.fillStyle = pnl >= 0 ? "#38e8a8" : "#ff4d6d"; ctx.font = "bold 40px Consolas,monospace"; ctx.textAlign = "left";
       ctx.fillText(`${pnl >= 0 ? "+" : ""}$${fmt(pnl)}`, 22, 162);
-      ctx.fillStyle = "#dce8ff"; ctx.font = "12px Consolas,monospace";
-      ctx.fillText(`Saldo: $${fmt(balance)}   Trades: ${trades}   Win: ${trades ? Math.round(wins / trades * 100) + "%" : "-"}`, 22, 194);
-      drawFanFunnel(22, 214, 382, 152, curve, pnl >= 0 ? "#3ee0a8" : "#ff4d67");
+      ctx.fillStyle = "#e2ecff"; ctx.font = "12px Consolas,monospace";
+      ctx.fillText(`Saldo: $${fmt(displayBalance)}   Trades: ${trades}   Win: ${trades ? Math.round(wins / trades * 100) + "%" : "-"}`, 22, 194);
+      drawFanFunnel(22, 214, 382, 152, curve, pnl >= 0 ? "#38e8a8" : "#ff4d6d");
 
-      panel(426, 94, 886, 290, "MULTI-MARKET MOMENTUM · 4 STREAMS", "BINANCE WS", "#5b8cff");
+      panel(426, 94, 886, 290, "MULTI-MARKET MOMENTUM · 4 STREAMS", "BINANCE WS", "#5993ff");
       MARKETS.forEach((m, i) => {
         const colX = 442 + (i % 2) * 432, rowY = 148 + Math.floor(i / 2) * 114;
         const st = M[m.id];
-        ctx.fillStyle = "#0b1326"; ctx.fillRect(colX, rowY - 22, 416, 96);
-        ctx.strokeStyle = "#1c2f52"; ctx.strokeRect(colX + 0.5, rowY - 21.5, 415, 95);
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(colX, rowY - 22, 416, 96);
+        ctx.strokeStyle = "#1d3257"; ctx.strokeRect(colX + 0.5, rowY - 21.5, 415, 95);
         ctx.fillStyle = m.col; ctx.font = "bold 11.5px Consolas,monospace"; ctx.textAlign = "left";
-        ctx.fillText(`${m.label}   $${st.price ? fmt(st.price) : "--"}`, colX + 12, rowY - 4);
-        ctx.fillStyle = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#ff4d67" : "#f2c94c";
+        ctx.fillText(`${m.label}   $${st.dispPrice ? fmt(st.dispPrice) : "--"}`, colX + 12, rowY - 4);
+        ctx.fillStyle = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
         ctx.textAlign = "right"; ctx.fillText(st.side || "FLAT", colX + 404, rowY - 4);
         drawFanFunnel(colX + 12, rowY + 8, 392, 54, st.hist, m.col);
       });
 
-      // Baris 2: Neural Shell Hex Sphere (tengah) + Decision Stack (kanan) + Feed Bars (kiri)
-      panel(8, 392, 260, 620, "FEED METRICS", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f2c94c" : "#3ee0a8");
+      panel(8, 392, 260, 620, "FEED METRICS", useFee ? "FEE ON" : "FEE OFF", useFee ? "#f5c84c" : "#38e8a8");
       MARKETS.forEach((m, i) => {
         const y = 450 + i * 130, st = M[m.id];
-        const pct = Math.min(99, Math.max(12, 40 + (st.hist.length % 55)));
+        st.pulse *= 0.94;
+        const pct = Math.min(99, Math.max(12, Math.round(35 + st.pulse * 60 + (st.hist.length % 20))));
         ctx.fillStyle = m.col; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
         ctx.fillText(`${m.id}  ${pct}%`, 20, y);
-        ctx.fillStyle = "#14223b"; ctx.fillRect(20, y + 10, 236, 10);
+        ctx.fillStyle = "#142440"; ctx.fillRect(20, y + 10, 236, 10);
         ctx.fillStyle = m.col; ctx.fillRect(20, y + 10, (236 * pct) / 100, 10);
       });
 
-      panel(276, 392, 680, 620, "NEURAL SHELL · HEX SPHERE", "ACTIVE", "#f2c94c");
-      drawHexSphere(616, 708, 222, t);
+      panel(276, 392, 680, 620, "NEURAL SHELL · HEX SPHERE", "ACTIVE", "#f5c84c");
+      drawHexSphere(616, 708, 224, t);
 
-      panel(964, 392, 348, 620, "DECISION STACK", "LIVE", "#3ee0a8");
+      panel(964, 392, 348, 620, "DECISION STACK", "LIVE", "#38e8a8");
       MARKETS.forEach((m, i) => {
         const st = M[m.id], y = 446 + i * 132;
-        const col = st.side === "LONG" ? "#3ee0a8" : st.side === "SHORT" ? "#ff4d67" : "#f2c94c";
-        ctx.fillStyle = "#0b1326"; ctx.fillRect(976, y - 24, 324, 96);
+        const col = st.side === "LONG" ? "#38e8a8" : st.side === "SHORT" ? "#ff4d6d" : "#f5c84c";
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(976, y - 24, 324, 96);
         ctx.strokeStyle = col; ctx.strokeRect(976.5, y - 23.5, 323, 95);
         ctx.fillStyle = col; ctx.font = "bold 12px Consolas,monospace"; ctx.textAlign = "left";
         ctx.fillText(`${m.label} · ${st.side || "FLAT"}`, 988, y);
-        ctx.fillStyle = "#dce8ff"; ctx.font = "11px Consolas,monospace";
+        ctx.fillStyle = "#e2ecff"; ctx.font = "11px Consolas,monospace";
         ctx.fillText(`Entry: ${st.entry ? "$" + fmt(st.entry) : "-"}`, 988, y + 26);
         ctx.fillText(`Size: $${fmt(st.notional)}   CD: ${Math.max(0, Math.ceil((st.cdUntil - Date.now()) / 1000))}s`, 988, y + 50);
       });
 
-      // Baris 3: Execution Tape | Resolution Funnel | Wire Inspector
-      panel(8, 1020, 460, 528, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5b8cff");
+      panel(8, 1020, 460, 528, "EXECUTION TAPE · TIME & SALES", `${rows.length} ROWS`, "#5993ff");
       logs.slice(0, 26).forEach((item, i) => {
         const y = 1054 + i * 19;
-        ctx.fillStyle = item.pnl === null ? "#dce8ff" : item.pnl >= 0 ? "#3ee0a8" : "#ff4d67";
+        ctx.fillStyle = item.pnl === null ? "#e2ecff" : item.pnl >= 0 ? "#38e8a8" : "#ff4d6d";
         ctx.font = "10.5px Consolas,monospace"; ctx.textAlign = "left";
         ctx.fillText(`[${item.t}] ${item.text}`, 18, y);
-        if (item.pnl !== null) {
-          ctx.textAlign = "right";
-          ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 458, y);
-        }
+        if (item.pnl !== null) { ctx.textAlign = "right"; ctx.fillText(`${item.pnl >= 0 ? "+" : ""}${item.pnl.toFixed(4)}`, 458, y); }
       });
 
-      panel(476, 1020, 460, 528, "RESOLUTION FUNNEL · EQUITY", `${curve.length} PTS`, "#f2c94c");
-      ctx.fillStyle = pnl >= 0 ? "#3ee0a8" : "#ff4d67"; ctx.font = "bold 28px Consolas,monospace"; ctx.textAlign = "left";
+      panel(476, 1020, 460, 528, "RESOLUTION FUNNEL · EQUITY", `${curve.length} PTS`, "#f5c84c");
+      ctx.fillStyle = pnl >= 0 ? "#38e8a8" : "#ff4d6d"; ctx.font = "bold 28px Consolas,monospace"; ctx.textAlign = "left";
       ctx.fillText(`${pnl >= 0 ? "UP" : "DOWN"} $${fmt(Math.abs(pnl))}`, 492, 1072);
-      drawFanFunnel(492, 1094, 428, 426, curve, pnl >= 0 ? "#3ee0a8" : "#ff4d67");
+      drawFanFunnel(492, 1094, 428, 426, curve, pnl >= 0 ? "#38e8a8" : "#ff4d6d");
 
-      panel(944, 1020, 368, 528, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#3ee0a8");
+      panel(944, 1020, 368, 528, "WIRE INSPECTOR · FILLS", `${fills.length} RECENT`, "#38e8a8");
       fills.forEach((f, i) => {
         const y = 1058 + i * 38;
-        ctx.fillStyle = "#0b1326"; ctx.fillRect(956, y - 18, 344, 30);
-        ctx.fillStyle = f.side === "LONG" ? "#3ee0a8" : "#ff4d67"; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
+        ctx.fillStyle = "#0b1429"; ctx.fillRect(956, y - 18, 344, 30);
+        ctx.fillStyle = f.side === "LONG" ? "#38e8a8" : "#ff4d6d"; ctx.font = "bold 11px Consolas,monospace"; ctx.textAlign = "left";
         ctx.fillText(`${f.side} ${f.id}`, 966, y + 1);
-        ctx.fillStyle = "#dce8ff"; ctx.font = "10px Consolas,monospace";
+        ctx.fillStyle = "#e2ecff"; ctx.font = "10px Consolas,monospace";
         ctx.fillText(`@${fmt(f.price)}`, 1090, y + 1);
-        ctx.fillStyle = f.pnl >= 0 ? "#3ee0a8" : "#ff4d67"; ctx.textAlign = "right";
+        ctx.fillStyle = f.pnl >= 0 ? "#38e8a8" : "#ff4d6d"; ctx.textAlign = "right";
         ctx.fillText(`${f.pnl >= 0 ? "+" : ""}${f.pnl.toFixed(4)}`, 1290, y + 1);
       });
 
@@ -333,7 +354,7 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "niulai4_polymarket_ui.csv"; a.click();
     };
     document.getElementById("bReset").onclick = () => {
-      balance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
+      balance = 1000; displayBalance = 1000; trades = 0; wins = 0; rows = []; logs = []; fills = []; curve = [1000];
       MARKETS.forEach(m => { M[m.id].side = null; M[m.id].entry = 0; M[m.id].notional = 0; M[m.id].cdUntil = 0; });
       pushLog("Reset saldo ke $1,000.00", null);
     };
