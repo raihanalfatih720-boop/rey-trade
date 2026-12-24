@@ -100,7 +100,7 @@ function connect(){
 function run(){running=!running;acc.streak=0;$("bRun").textContent=running?"Jeda pembelian":"Mulai bot"}
 function lim(){limit=!limit;$("bLimit").textContent="Batas rugi: "+(limit?"AKTIF":"MATI")}
 function feed(){wanted=!wanted;$("bFeed").textContent=wanted?"Putuskan data":"Sambungkan data";if(wanted){market();connect()}else if(ws)ws.close()}
-function close_(){if(acc.qty&&Date.now()-S.last<3000)closePos("manual",Date.now())
+function close_(){if(acc.side&&Date.now()-S.last<3000)closePos("manual",Date.now())}
 function csv(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([["waktu,aksi,harga,alasan,pnl_usdt",...acc.rows.map(r=>r.join(","))].join("\n")],{type:"text/csv"}));a.download="trades.csv";a.click()}
 function wipe(){reset();running=true;run()}
 Object.entries({bRun:run,bClose:close_,bLimit:lim,bFeed:feed,bCsv:csv,bReset:wipe}).forEach(([i,f])=>$(i).onclick=f);
