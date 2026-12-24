@@ -33,28 +33,47 @@ const $=i=>document.getElementById(i);
 const NAMES=["RASIO OFI","IMBALANCE BUKU","PORSI BELI","SPREAD","GERAK 10 DTK","GERAK 60 DTK","UPDATE/DTK"],COL=[G,"#e8923a",B,Y,P,R,"#aab4cc"];
 let S,acc,running=false,limit=true,ws=null,wanted=true,hits=[];
 function market(){S={bid:0,ask:0,q:null,ev:[],ratio:0,ofi:0,bids:[],asks:[],prints:[],mids:[],sig:[0,0,.5,0,0,0,0],hist:NAMES.map(()=>[]),count:0,last:0,emit:0,cards:[],card:0}}
-function reset(){acc={cash:1000,qty:0,entry:0,cost:0,streak:0,exit:0,seen:0,n:0,wins:0,log:[],curve:[1000],rows:[]}}
-const value=()=>acc.qty?acc.qty*S.bid*.999:acc.cash;
+function reset(){acc={cash:1000,qty:0,side:null,entry:0,cost:0,streak:0,exit:0,seen:0,n:0,wins:0,log:[],curve:[1000],rows:[]}}
+const value=()=>{
+ if(!acc.side)return acc.cash;
+ if(acc.side==="LONG")return acc.qty*S.bid*.999;
+ return acc.cash+(acc.entry-S.ask)*acc.qty*.999;
+};
 const num=(v,d=2)=>v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const clock=()=>new Date().toLocaleTimeString("id-ID",{hour12:false});
 function note(s){acc.log.unshift(clock()+"  "+s);acc.log.length=Math.min(acc.log.length,40)}
-function sell(why,now){const got=acc.qty*S.bid*.999,pnl=got-acc.cost;acc.cash=got;acc.qty=0;acc.exit=now;acc.n++;if(pnl>0)acc.wins++;
- acc.rows.push([new Date().toISOString(),"JUAL",S.bid,why,pnl.toFixed(4)]);note(`JUAL ${num(S.bid)} ${why} ${pnl>=0?"+":""}${pnl.toFixed(2)}`)}
+function closePos(why,now){
+ const pnl=acc.side==="LONG"
+  ?(acc.qty*S.bid*.999)-acc.cost
+  :((acc.entry-S.ask)*acc.qty*.999)-(acc.cost*.001);
+ acc.cash=acc.cash+(acc.side==="LONG"?acc.qty*S.bid*.999:acc.cost+pnl);
+ acc.qty=0;acc.side=null;acc.exit=now;acc.n++;if(pnl>0)acc.wins++;
+ acc.rows.push([new Date().toISOString(),"TUTUP",S.bid,why,pnl.toFixed(4)]);
+ note(`TUTUP ${num(S.bid)} ${why} ${pnl>=0?"+":""}${pnl.toFixed(2)}`);
+}
 function trade(now){
  if(now-acc.seen>2000)acc.streak=0;acc.seen=now;
- if(acc.qty){
-  const ch=S.bid/acc.entry-1;
-  // TP di atas biaya round-trip (~0.2%), SL terukur, sinyal balik lebih tegas
-  const why=ch>=.004?"take profit":ch<=-.0025?"stop loss":S.ratio<=-.5?"sinyal balik":null;
-  if(why)sell(why,now);
- } else if(running){
-  acc.streak=S.ratio>=.5?acc.streak+1:0;
-  // Minimal 3x konfirmasi + jeda 10 detik agar tidak overtrading
-  if(acc.streak>=3&&now-acc.exit>=10000&&(!limit||acc.cash>900)){
-   acc.cost=acc.cash;acc.entry=S.ask;acc.qty=acc.cash*.999/S.ask;acc.cash=0;acc.streak=0;
-   acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);
-   note("BELI "+num(S.ask)+" sinyal OFI");
-  }
+ if(acc.side){
+  const ch=acc.side==="LONG"?(S.bid/acc.entry-1):(acc.entry/S.ask-1);
+  const flip=(acc.side==="LONG"&&S.ratio<=-.5)||(acc.side==="SHORT"&&S.ratio>=.5);
+  const why=ch>=.004?"take profit":ch<=-.0025?"stop loss":flip?"sinyal balik":null;
+  if(why)closePos(why,now);
+ }else if(running&&now-acc.exit>=1000&&(!limit||value()>900)){
+  if(S.ratio>=.5){
+   acc.streak++;
+   if(acc.streak>=1){
+    acc.side="LONG";acc.entry=S.ask;acc.cost=acc.cash*.999;acc.qty=acc.cost/S.ask;acc.cash=acc.cash-acc.cost;acc.streak=0;
+    acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);
+    note("BELI "+num(S.ask)+" sinyal OFI");
+   }
+  }else if(S.ratio<=-.5){
+   acc.streak++;
+   if(acc.streak>=1){
+    acc.side="SHORT";acc.entry=S.bid;acc.cost=acc.cash*.999;acc.qty=acc.cost/S.bid;acc.cash=acc.cash-acc.cost;acc.streak=0;
+    acc.rows.push([new Date().toISOString(),"JUAL",S.bid,"sinyal OFI",""]);
+    note("JUAL "+num(S.bid)+" sinyal OFI");
+   }
+  }else acc.streak=0;
  }
 }
 function onQuote(m,now){
@@ -81,7 +100,7 @@ function connect(){
 function run(){running=!running;acc.streak=0;$("bRun").textContent=running?"Jeda pembelian":"Mulai bot"}
 function lim(){limit=!limit;$("bLimit").textContent="Batas rugi: "+(limit?"AKTIF":"MATI")}
 function feed(){wanted=!wanted;$("bFeed").textContent=wanted?"Putuskan data":"Sambungkan data";if(wanted){market();connect()}else if(ws)ws.close()}
-function close_(){if(acc.qty&&Date.now()-S.last<3000)sell("manual",Date.now())}
+function close_(){if(acc.qty&&Date.now()-S.last<3000)closePos("manual",Date.now())
 function csv(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([["waktu,aksi,harga,alasan,pnl_usdt",...acc.rows.map(r=>r.join(","))].join("\n")],{type:"text/csv"}));a.download="trades.csv";a.click()}
 function wipe(){reset();running=true;run()}
 Object.entries({bRun:run,bClose:close_,bLimit:lim,bFeed:feed,bCsv:csv,bReset:wipe}).forEach(([i,f])=>$(i).onclick=f);
@@ -100,9 +119,9 @@ function draw(t){
  box(2,49,80,16,live?R:"#444");tx("● LIVE FEED",42,60,"#fff",8,"center","bold");
  panel(3,74,231,302,"DOMPET SIMULASI",running?"● BOT AKTIF":"● BOT JEDA",running?G:Y);
  btn(150,97,78,"ULANG","#5b8cff",wipe);tx("NILAI AKUN (USDT)",9,124,M,6.5);tx(num(value()),8,166,value()>=1000?G:R,32,"left","bold");
- tx("TRANSAKSI",9,200,M,6);tx("MENANG",83,200,M,6);tx("POSISI",157,200,M,6);tx(acc.n,9,218,"#fff",11);tx(acc.n?Math.round(acc.wins/acc.n*100)+"%":"-",83,218,"#fff",11);tx(acc.qty?"ADA":"KOSONG",157,218,acc.qty?G:M,11);
+ tx("TRANSAKSI",9,200,M,6);tx("MENANG",83,200,M,6);tx("POSISI",157,200,M,6);tx(acc.n,9,218,"#fff",11);tx(acc.n?Math.round(acc.wins/acc.n*100)+"%":"-",83,218,"#fff",11);tx(acc.side?"ADA":"KOSONG",157,218,acc.side?G:M,11);
  btn(9,232,100,running?"JEDA BOT":"MULAI BOT",G,run);btn(120,232,108,limit?"BATAS RUGI ON":"BATAS RUGI OFF","#e8923a",lim);
- tx("▲ KURVA SALDO",9,272,"#dbe4ff",7);series(12,285,212,60,acc.curve,G);tx(acc.qty?"Entry "+num(acc.entry):"Menunggu sinyal beli",9,362,G,6.5);
+ tx("▲ KURVA SALDO",9,272,"#dbe4ff",7);series(12,285,212,60,acc.curve,G);tx(acc.qty?"Entry "+num(acc.side):"Menunggu sinyal beli",9,362,G,6.5);
  panel(238,74,488,302,"STATE CIRCUIT · SEVEN SIGNALS",f>=.6?"SINYAL BELI":f<=-.3?"TEKANAN JUAL":"NETRAL",f>=.6?G:f<=-.3?R:Y);
  tx("OFI 5 DETIK: "+S.ofi.toFixed(4)+" BTC",250,104,"#dbe4ff",8,"left","bold");
  const norm=[sig[0],sig[1],sig[2]*2-1,-Math.min(1,sig[3]),sig[4]*10,sig[5]*5,sig[6]/100];
