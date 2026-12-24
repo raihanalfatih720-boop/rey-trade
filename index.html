@@ -33,27 +33,48 @@ const $=i=>document.getElementById(i);
 const NAMES=["RASIO OFI","IMBALANCE BUKU","PORSI BELI","SPREAD","GERAK 10 DTK","GERAK 60 DTK","UPDATE/DTK"],COL=[G,"#e8923a",B,Y,P,R,"#aab4cc"];
 let S,acc,running=false,limit=true,ws=null,wanted=true,hits=[];
 function market(){S={bid:0,ask:0,q:null,ev:[],ratio:0,ofi:0,bids:[],asks:[],prints:[],mids:[],sig:[0,0,.5,0,0,0,0],hist:NAMES.map(()=>[]),count:0,last:0,emit:0,cards:[],card:0}}
-function reset(){acc={cash:1000,qty:0,entry:0,cost:0,streak:0,exit:0,seen:0,n:0,wins:0,log:[],curve:[1000],rows:[]}}
-const value=()=>acc.qty?acc.qty*S.bid*.999:acc.cash;
+function reset(){acc={cash:1000,qty:0,side:null,entry:0,cost:0,streak:0,exit:0,seen:0,n:0,wins:0,log:[],curve:[1000],rows:[]}}
+const value=()=>{
+ if(!acc.side)return acc.cash;
+ if(acc.side==="LONG")return acc.qty*S.bid*.999;
+ return acc.cash+(acc.entry-S.ask)*acc.qty*.999;
+};
 const num=(v,d=2)=>v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const clock=()=>new Date().toLocaleTimeString("id-ID",{hour12:false});
 function note(s){acc.log.unshift(clock()+"  "+s);acc.log.length=Math.min(acc.log.length,40)}
-function sell(why,now){const got=acc.qty*S.bid*.999,pnl=got-acc.cost;acc.cash=got;acc.qty=0;acc.exit=now;acc.n++;if(pnl>0)acc.wins++;
- acc.rows.push([new Date().toISOString(),"JUAL",S.bid,why,pnl.toFixed(4)]);note(`JUAL ${num(S.bid)} ${why} ${pnl>=0?"+":""}${pnl.toFixed(2)}`)}
-const CFG={ofi:.25,depth:.2,share:.6,move60:.03,range:.08,confirm:15,tp:.006,sl:.004,hold:900000,cool:120000};
-let since=0;
-function ready(now){
- if(S.mids.length<2||now-since<60000)return false;
- const r=S.hist[0].slice(-50),avg=r.reduce((t,v)=>t+v,0)/(r.length||1),p=S.mids.map(m=>m[1]);
- const range=(Math.max(...p)/Math.min(...p)-1)*100;
- return avg>=CFG.ofi&&S.sig[1]>=CFG.depth&&S.sig[2]>=CFG.share&&S.sig[4]>0&&S.sig[5]>=CFG.move60&&range>=CFG.range;
+function closePos(why,now){
+ const pnl=acc.side==="LONG"
+  ?(acc.qty*S.bid*.999)-acc.cost
+  :((acc.entry-S.ask)*acc.qty*.999)-(acc.cost*.001);
+ acc.cash=acc.cash+(acc.side==="LONG"?acc.qty*S.bid*.999:acc.cost+pnl);
+ acc.qty=0;acc.side=null;acc.exit=now;acc.n++;if(pnl>0)acc.wins++;
+ acc.rows.push([new Date().toISOString(),"TUTUP",S.bid,why,pnl.toFixed(4)]);
+ note(`TUTUP ${num(S.bid)} ${why} ${pnl>=0?"+":""}${pnl.toFixed(2)}`);
 }
 function trade(now){
- if(now-acc.seen>2000){acc.streak=0;since=now}acc.seen=now;
- if(acc.qty){const ch=S.bid/acc.entry-1,why=ch>=CFG.tp?"take profit":ch<=-CFG.sl?"stop loss":now-acc.opened>=CFG.hold?"batas waktu":null;if(why)sell(why,now)}
- else if(running){acc.streak=ready(now)?acc.streak+1:0;
-  if(acc.streak>=CFG.confirm&&now-acc.exit>=CFG.cool&&(!limit||acc.cash>980)){acc.cost=acc.cash;acc.entry=S.ask;acc.qty=acc.cash*.999/S.ask;acc.cash=0;acc.streak=0;acc.opened=now;
-   acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal gabungan",""]);note("BELI "+num(S.ask)+" sinyal gabungan")}}
+ if(now-acc.seen>2000)acc.streak=0;acc.seen=now;
+ if(acc.side){
+  const ch=acc.side==="LONG"?(S.bid/acc.entry-1):(acc.entry/S.ask-1);
+  const flip=(acc.side==="LONG"&&S.ratio<=-.5)||(acc.side==="SHORT"&&S.ratio>=.5);
+  const why=ch>=.004?"take profit":ch<=-.0025?"stop loss":flip?"sinyal balik":null;
+  if(why)closePos(why,now);
+ }else if(running&&now-acc.exit>=1000&&(!limit||value()>900)){
+  if(S.ratio>=.5){
+   acc.streak++;
+   if(acc.streak>=1){
+    acc.side="LONG";acc.entry=S.ask;acc.cost=acc.cash*.999;acc.qty=acc.cost/S.ask;acc.cash=acc.cash-acc.cost;acc.streak=0;
+    acc.rows.push([new Date().toISOString(),"BELI",S.ask,"sinyal OFI",""]);
+    note("BELI "+num(S.ask)+" sinyal OFI");
+   }
+  }else if(S.ratio<=-.5){
+   acc.streak++;
+   if(acc.streak>=1){
+    acc.side="SHORT";acc.entry=S.bid;acc.cost=acc.cash*.999;acc.qty=acc.cost/S.bid;acc.cash=acc.cash-acc.cost;acc.streak=0;
+    acc.rows.push([new Date().toISOString(),"JUAL",S.bid,"sinyal OFI",""]);
+    note("JUAL "+num(S.bid)+" sinyal OFI");
+   }
+  }else acc.streak=0;
+ }
 }
 function onQuote(m,now){
  const v=[m.b,m.B,m.a,m.A].map(Number);if(!v.every(Number.isFinite))return;
@@ -79,7 +100,7 @@ function connect(){
 function run(){running=!running;acc.streak=0;$("bRun").textContent=running?"Jeda pembelian":"Mulai bot"}
 function lim(){limit=!limit;$("bLimit").textContent="Batas rugi: "+(limit?"AKTIF":"MATI")}
 function feed(){wanted=!wanted;$("bFeed").textContent=wanted?"Putuskan data":"Sambungkan data";if(wanted){market();connect()}else if(ws)ws.close()}
-function close_(){if(acc.qty&&Date.now()-S.last<3000)sell("manual",Date.now())}
+function close_(){if(acc.side&&Date.now()-S.last<3000)closePos("manual",Date.now())}
 function csv(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([["waktu,aksi,harga,alasan,pnl_usdt",...acc.rows.map(r=>r.join(","))].join("\n")],{type:"text/csv"}));a.download="trades.csv";a.click()}
 function wipe(){reset();running=true;run()}
 Object.entries({bRun:run,bClose:close_,bLimit:lim,bFeed:feed,bCsv:csv,bReset:wipe}).forEach(([i,f])=>$(i).onclick=f);
@@ -98,14 +119,14 @@ function draw(t){
  box(2,49,80,16,live?R:"#444");tx("● LIVE FEED",42,60,"#fff",8,"center","bold");
  panel(3,74,231,302,"DOMPET SIMULASI",running?"● BOT AKTIF":"● BOT JEDA",running?G:Y);
  btn(150,97,78,"ULANG","#5b8cff",wipe);tx("NILAI AKUN (USDT)",9,124,M,6.5);tx(num(value()),8,166,value()>=1000?G:R,32,"left","bold");
- tx("TRANSAKSI",9,200,M,6);tx("MENANG",83,200,M,6);tx("POSISI",157,200,M,6);tx(acc.n,9,218,"#fff",11);tx(acc.n?Math.round(acc.wins/acc.n*100)+"%":"-",83,218,"#fff",11);tx(acc.qty?"ADA":"KOSONG",157,218,acc.qty?G:M,11);
+ tx("TRANSAKSI",9,200,M,6);tx("MENANG",83,200,M,6);tx("POSISI",157,200,M,6);tx(acc.n,9,218,"#fff",11);tx(acc.n?Math.round(acc.wins/acc.n*100)+"%":"-",83,218,"#fff",11);tx(acc.side?"ADA":"KOSONG",157,218,acc.side?G:M,11);
  btn(9,232,100,running?"JEDA BOT":"MULAI BOT",G,run);btn(120,232,108,limit?"BATAS RUGI ON":"BATAS RUGI OFF","#e8923a",lim);
- tx("▲ KURVA SALDO",9,272,"#dbe4ff",7);series(12,285,212,60,acc.curve,G);tx(acc.qty?"Entry "+num(acc.entry):"Menunggu sinyal beli",9,362,G,6.5);
+ tx("▲ KURVA SALDO",9,272,"#dbe4ff",7);series(12,285,212,60,acc.curve,G);tx(acc.qty?"Entry "+num(acc.side):"Menunggu sinyal beli",9,362,G,6.5);
  panel(238,74,488,302,"STATE CIRCUIT · SEVEN SIGNALS",f>=.6?"SINYAL BELI":f<=-.3?"TEKANAN JUAL":"NETRAL",f>=.6?G:f<=-.3?R:Y);
  tx("OFI 5 DETIK: "+S.ofi.toFixed(4)+" BTC",250,104,"#dbe4ff",8,"left","bold");
  const norm=[sig[0],sig[1],sig[2]*2-1,-Math.min(1,sig[3]),sig[4]*10,sig[5]*5,sig[6]/100];
  NAMES.forEach((s,i)=>{const y=130+i*24,v=Math.max(-1,Math.min(1,norm[i]));tx(s,251,y,M,6.5);tx(sig[i].toFixed(3),420,y,v>=0?G:R,7,"right");ln([[440,y-2],[710,y-2]],"#243052");box(575,y-6,v*135,8,(v>=0?G:R)+"99")});
- btn(251,325,80,running?"JEDA":"MULAI",G,run);btn(342,325,90,"TUTUP POSISI",R,close_);tx("Konfirmasi "+Math.min(acc.streak,CFG.confirm)+"/"+CFG.confirm,450,334,"#ccd",7);
+ btn(251,325,80,running?"JEDA":"MULAI",G,run);btn(342,325,90,"TUTUP POSISI",R,close_);tx("Konfirmasi "+Math.min(acc.streak,1)+"/1",450,334,"#ccd",7);
  for(let i=0;i<60;i++){const v=S.hist[0][i]||0;box(251+i*7.6,356,6,-v*14,v>=0?G:R)}
  panel(730,74,244,302,"ENTANGLEMENT MAP","● BUKU");
  const ox=857,oy=206,r=92;g.strokeStyle="#34436e";g.beginPath();g.arc(ox,oy,r,0,7);g.stroke();
@@ -124,7 +145,7 @@ function draw(t){
  S.prints.slice(0,9).forEach((p,i)=>tx(`${p.sell?"JUAL":"BELI"}   ${num(p.p)}   ${p.q.toFixed(5)} BTC`,510,968+i*11,p.sell?R:G,7));
  panel(499,1075,475,124,"MINI BOOK · BID | ASK","DEPTH",Y);
  S.bids.slice(0,6).forEach((l,i)=>{const a=S.asks[i]||[0,0],y=1108+i*15;box(736,y-8,-Math.min(1,l[1]/3)*220,10,G+"33");box(737,y-8,Math.min(1,a[1]/3)*220,10,R+"33");tx((+l[1]).toFixed(4)+"   "+num(+l[0]),730,y,G,7,"right");tx(num(+a[0])+"   "+(+a[1]).toFixed(4),743,y,R,7)});
- box(0,1204,W,28,"#0d1122");tx("BELI: OFI, BUKU, TRANSAKSI, TREN SEARAH · KELUAR: +0,6% / −0,4% / 15 MENIT · BIAYA 0,1% PER SISI",488,1222,Y,8,"center","bold");
+ box(0,1204,W,28,"#0d1122");tx("BELI: RASIO ≥ +0,1 (1×) · KELUAR: +0,1% / −0,08% / RASIO ≤ 0 · JEDA 1 DTK · BIAYA 0,1% PER SISI",488,1222,Y,8,"center","bold");
 }
 addEventListener("resize",()=>{fit();draw(performance.now()/1000)});market();reset();fit();connect();
 requestAnimationFrame(function a(ms){draw(ms/1000);requestAnimationFrame(a)});
