@@ -148,65 +148,65 @@
     }
 
     function drawHexSphere(cx, cy, radius, t) {
-      const rotY = t * 0.25, rotX = 0.22;
-      const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
+  const rotY = t * 0.25, rotX = 0.22;
+  const cX = Math.cos(rotX), sX = Math.sin(rotX), cY = Math.cos(rotY), sY = Math.sin(rotY);
 
-      // Halo latar belakang
-      const bgGrad = ctx.createRadialGradient(cx, cy, radius * 0.1, cx, cy, radius * 1.35);
-      bgGrad.addColorStop(0, "rgba(56,120,255,0.16)");
-      bgGrad.addColorStop(0.65, "rgba(18,36,72,0.08)");
-      bgGrad.addColorStop(1, "rgba(4,7,14,0)");
-      ctx.fillStyle = bgGrad;
-      ctx.beginPath(); ctx.arc(cx, cy, radius * 1.35, 0, Math.PI * 2); ctx.fill();
+  const bgGrad = ctx.createRadialGradient(cx - radius * 0.25, cy - radius * 0.25, radius * 0.08, cx, cy, radius * 1.4);
+  bgGrad.addColorStop(0, "rgba(91,140,255,0.22)");
+  bgGrad.addColorStop(0.55, "rgba(16,34,68,0.12)");
+  bgGrad.addColorStop(1, "rgba(4,7,14,0)");
+  ctx.fillStyle = bgGrad;
+  ctx.beginPath(); ctx.arc(cx, cy, radius * 1.4, 0, Math.PI * 2); ctx.fill();
 
-      const proj = cells.map((c, idx) => {
-        const x1 = c.x * cY - c.z * sY, z1 = c.x * sY + c.z * cY;
-        const y2 = c.y * cX - z1 * sX, z2 = c.y * sX + z1 * cX;
-        return { sx: cx + x1 * radius, sy: cy + y2 * radius, z: z2, idx, active: c.active, phase: c.phase };
-      }).sort((a, b) => a.z - b.z);
+  const proj = cells.map((c, idx) => {
+    const x1 = c.x * cY - c.z * sY, z1 = c.x * sY + c.z * cY;
+    const y2 = c.y * cX - z1 * sX, z2 = c.y * sX + z1 * cX;
+    const light = Math.max(0.15, (x1 * -0.45 + y2 * -0.55 + z2 * 0.7 + 1) * 0.5);
+    return { sx: cx + x1 * radius, sy: cy + y2 * radius, z: z2, light, idx, active: c.active, phase: c.phase };
+  }).sort((a, b) => a.z - b.z);
 
-      proj.forEach(pt => {
-        if (pt.z < -0.15) return;
-        const depth = (pt.z + 1) / 2;
-        const r = Math.max(5, radius * 0.082 * (0.55 + depth * 0.55));
-        const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + pt.phase);
+  proj.forEach(pt => {
+    if (pt.z < -0.22) return;
+    const depth = (pt.z + 1) / 2;
+    const r = Math.max(4.5, radius * 0.078 * (0.5 + depth * 0.58));
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + pt.phase);
 
-        // Sel heksagonal
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
-          const hx = pt.sx + Math.cos(ang) * r;
-          const hy = pt.sy + Math.sin(ang) * r;
-          if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
-        }
-        ctx.closePath();
-        ctx.fillStyle = `rgba(26,52,96,${0.35 + depth * 0.55})`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(110,175,255,${0.25 + depth * 0.5})`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Inti kuning/hijau di dalam sel
-        ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, r * 0.36, 0, Math.PI * 2);
-        ctx.fillStyle = pt.active && pulse > 0.65
-          ? `rgba(62,224,168,${0.7 + depth * 0.3})`
-          : `rgba(242,201,76,${0.4 + depth * 0.55})`;
-        ctx.fill();
-
-        // Benang radial keluar dari sel aktif
-        if (pt.active && pt.z > 0.25) {
-          const ang = Math.atan2(pt.sy - cy, pt.sx - cx);
-          const tx = cx + Math.cos(ang) * (radius * 1.48);
-          const ty = cy + Math.sin(ang) * (radius * 1.48);
-          ctx.beginPath(); ctx.moveTo(pt.sx, pt.sy); ctx.lineTo(tx, ty);
-          ctx.strokeStyle = "rgba(242,201,76,0.32)"; ctx.lineWidth = 1; ctx.stroke();
-          ctx.beginPath(); ctx.arc(tx, ty, 2.3, 0, Math.PI * 2);
-          ctx.fillStyle = "#f2c94c"; ctx.fill();
-        }
-      });
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2 + Math.PI / 6;
+      const hx = pt.sx + Math.cos(ang) * r;
+      const hy = pt.sy + Math.sin(ang) * r;
+      if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
     }
+    ctx.closePath();
 
+    const gVal = Math.round(35 + pt.light * 75);
+    const bVal = Math.round(75 + pt.light * 135);
+    ctx.fillStyle = `rgba(16,${gVal},${bVal},${0.32 + depth * 0.62})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(135,195,255,${0.18 + pt.light * 0.55})`;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pt.sx, pt.sy, r * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = pt.active && pulse > 0.65
+      ? `rgba(62,224,168,${0.55 + pt.light * 0.45})`
+      : `rgba(242,201,76,${0.25 + pt.light * 0.7})`;
+    ctx.fill();
+
+    if (pt.active && pt.z > 0.35) {
+      const ang = Math.atan2(pt.sy - cy, pt.sx - cx);
+      const tx = cx + Math.cos(ang) * (radius * 1.46);
+      const ty = cy + Math.sin(ang) * (radius * 1.46);
+      const gradLine = ctx.createLinearGradient(pt.sx, pt.sy, tx, ty);
+      gradLine.addColorStop(0, "rgba(242,201,76,0.45)");
+      gradLine.addColorStop(1, "rgba(242,201,76,0)");
+      ctx.beginPath(); ctx.moveTo(pt.sx, pt.sy); ctx.lineTo(tx, ty);
+      ctx.strokeStyle = gradLine; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+  });
+}
     function drawFanFunnel(x, y, w, h, arr, col) {
       if (arr.length < 2) return;
       const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
